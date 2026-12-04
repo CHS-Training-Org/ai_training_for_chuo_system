@@ -226,3 +226,11 @@ timestamp: 2026-08-29
 **Context**: 設計判断 D4（フロントエンドの追加テストは Server Action の 2 件のみ）を、レビューの指摘により見直した。ResourceFilterForm の送信時の処理は、自動テストの対象に加えた
 
 ---
+
+## PR レビューの指摘への対応（観点 2、2 回目）
+**Timestamp**: 2026-12-04T19:40:00Z
+**User Input**: "またNGが来た。OKにする方法が記されてる。（page.tsx:36 と :61 を守る E2E または Vitest を求める指摘）" / "ん？そんなことする必要あるの？なんかテスト観点漏れのように見えるけど違うの？" / "案3で進めて" / "この案で進めて"
+**AI Response**: レビューは `page.tsx` の keyword の受け渡し（:36）とフォームの key（:61）が自動テストの対象外であることを指摘した。設計判断 D4 の見落としで、テスト観点の漏れだった。最初は Playwright の E2E を推奨して 1 本書いたが、ブラウザ（Chromium）がこの環境に無く、ダウンロードが要る上に CI でも動かないため、実行前に撤回した（E2E を勧める前にブラウザの有無を確かめなかったのは AI の判断の誤り）。代わりに Vitest で、ResourcesPage を描画せず直接 await し、listResourcesAction に渡った引数と、返った要素の木にある ResourceFilterForm の props と key を検証する `frontend/tests/unit/app/resources-page.test.tsx`（5 件）を追加した。:36 を削除すると 2 件、:61 を削除すると 1 件が失敗することを確認し、実装は元に戻した。pnpm test は 94 件が pass、lint、format:check、tsc は問題なし。実装コードは変更していない
+**Context**: D4（フロントエンドの追加テストは Server Action の 2 件のみ）を、レビューの指摘により 2 回見直した（1 回目: ResourceFilterForm の送信、2 回目: ResourcesPage の条件の受け渡し）。E2E は追加していない
+
+---
