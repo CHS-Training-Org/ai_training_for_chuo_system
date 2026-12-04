@@ -218,3 +218,11 @@ timestamp: 2026-08-29
 **Context**: 画面確認。ページ送りは、PaginationNav の buildHref が page 以外のクエリを引き継ぐ既存の実装に依拠しており、今回の画面確認では確認していない
 
 ---
+
+## PR レビューの指摘への対応（観点 2）
+**Timestamp**: 2026-12-04T19:10:00Z
+**User Input**: "観点2：ResourceFilterForm の送信で、前後の空白を除くこと、空や空白だけなら keyword を URL に付けないことを検証するテスト（コンポーネントテストまたは E2E）を追加してください" / "この方針で進めて" / "この案で進めて"
+**AI Response**: PR #204 の `@claude pr-review` の観点 2 の指摘に対し、コンポーネントテスト `frontend/tests/unit/components/resource-filter-form.test.tsx`（7 件）を追加した（半角・全角の前後空白の除去、空欄と空白だけで keyword を付けない、語中の空白は残す、カテゴリとの併用）。E2E にしなかったのは、既存の E2E が認証と実バックエンドを要し、予約の 1 本だけのため。`.trim()` を一時的に外すと 6 件が失敗することを確認し、実装は元に戻した。実装コードは変更していない。pnpm test は 89 件が pass、lint、format:check、tsc は問題なし
+**Context**: 設計判断 D4（フロントエンドの追加テストは Server Action の 2 件のみ）を、レビューの指摘により見直した。ResourceFilterForm の送信時の処理は、自動テストの対象に加えた
+
+---
