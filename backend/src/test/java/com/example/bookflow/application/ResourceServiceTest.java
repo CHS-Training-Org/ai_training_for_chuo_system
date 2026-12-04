@@ -2,9 +2,12 @@ package com.example.bookflow.application;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyCollection;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.lenient;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import com.example.bookflow.application.exception.ResourceNotFoundException;
@@ -25,6 +28,8 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -32,6 +37,7 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.domain.Specification;
 
 /**
  * {@link ResourceService} 単体テスト（ADR-018 準拠・Mockito）。
@@ -103,6 +109,11 @@ class ResourceServiceTest {
     }
     field.setAccessible(true);
     field.set(obj, value);
+  }
+
+  /** 任意の検索条件に一致する Mockito マッチャ（型引数を付けて unchecked 警告を避けるためのヘルパー）。 */
+  private static Specification<Resource> anySpec() {
+    return any();
   }
 
   // ---------------------------------------------------------------------------
@@ -257,6 +268,115 @@ class ResourceServiceTest {
       Page<ResourceResponse> result = resourceService.list(null, from, to, false, pageable);
 
       assertThat(result.getContent()).hasSize(1);
+    }
+  }
+
+  // ---------------------------------------------------------------------------
+  // list（keyword）— キーワード検索の取得経路の振り分け
+  //
+  // 検索条件そのもの（名称・説明への一致、記号のエスケープ）は ResourceSpecificationsTest と
+  // ResourceControllerTest で確認する。ここでは「keyword があるときだけ Specification を使い、
+  // 無いときは従来の取得経路をそのまま使う」ことを確認する。
+  // ---------------------------------------------------------------------------
+
+  @Nested
+  class List_Keyword {
+
+    private static final UUID ACTIVE_ID = UUID.randomUUID();
+    private final Pageable pageable = PageRequest.of(0, 20);
+
+    private Resource activeResource;
+
+    @BeforeEach
+    void setUp() {
+      activeResource = makeResource(ACTIVE_ID, "第1会議室", ResourceCategory.ROOM, true);
+    }
+
+    @Test
+    void list_keywordNull_usesExistingQueryWithoutSpecification() {
+      when(resourceRepository.findByIsActiveTrue(pageable))
+          .thenReturn(new PageImpl<>(java.util.List.of(activeResource)));
+
+      Page<ResourceResponse> result = resourceService.list(null, null, null, null, false, pageable);
+
+      assertThat(result.getContent()).hasSize(1);
+      verify(resourceRepository, never()).findAll(anySpec(), eq(pageable));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"", " ", "   ", "　", " 　 "})
+    void list_blankKeyword_usesExistingQueryWithoutSpecification(String blank) {
+      when(resourceRepository.findByIsActiveTrue(pageable))
+          .thenReturn(new PageImpl<>(java.util.List.of(activeResource)));
+
+      Page<ResourceResponse> result =
+          resourceService.list(null, blank, null, null, false, pageable);
+
+      assertThat(result.getContent()).hasSize(1);
+      verify(resourceRepository, never()).findAll(anySpec(), eq(pageable));
+    }
+
+    @Test
+    void list_keywordPresent_usesSpecificationWithPaging() {
+      when(resourceRepository.findAll(anySpec(), eq(pageable)))
+          .thenReturn(new PageImpl<>(java.util.List.of(activeResource)));
+
+      Page<ResourceResponse> result =
+          resourceService.list(null, " 会議 ", null, null, false, pageable);
+
+      assertThat(result.getContent()).hasSize(1);
+      assertThat(result.getContent().get(0).id()).isEqualTo(ACTIVE_ID);
+      verify(resourceRepository, never()).findByIsActiveTrue(pageable);
+    }
+
+    @Test
+    void list_keywordPresentAsAdmin_usesSpecificationWithPaging() {
+      when(resourceRepository.findAll(anySpec(), eq(pageable)))
+          .thenReturn(new PageImpl<>(java.util.List.of(activeResource)));
+
+      Page<ResourceResponse> result =
+          resourceService.list(ResourceCategory.ROOM, "会議", null, null, true, pageable);
+
+      assertThat(result.getContent()).hasSize(1);
+      verify(resourceRepository, never()).findByCategory(any(ResourceCategory.class), eq(pageable));
+    }
+
+    @Test
+    void list_keywordWithOccupiedTimeRange_fetchesCandidatesBySpecificationThenExcludesOccupied() {
+      LocalDateTime from = LocalDateTime.of(2025, 6, 1, 10, 0);
+      LocalDateTime to = LocalDateTime.of(2025, 6, 1, 12, 0);
+
+      when(resourceRepository.findAll(anySpec())).thenReturn(java.util.List.of(activeResource));
+      Reservation occupying =
+          makeReservation(
+              UUID.randomUUID(),
+              activeResource,
+              from.minusHours(1),
+              to.plusHours(1),
+              ReservationStatus.APPROVED);
+      when(reservationRepository.findByResource_IdInAndStatusIn(anyCollection(), anyCollection()))
+          .thenReturn(java.util.List.of(occupying));
+
+      Page<ResourceResponse> result = resourceService.list(null, "会議", from, to, false, pageable);
+
+      assertThat(result.getContent()).isEmpty();
+      assertThat(result.getTotalElements()).isZero();
+      verify(resourceRepository, never()).findByIsActiveTrue();
+    }
+
+    @Test
+    void list_keywordWithFreeTimeRange_returnsCandidate() {
+      LocalDateTime from = LocalDateTime.of(2025, 6, 1, 10, 0);
+      LocalDateTime to = LocalDateTime.of(2025, 6, 1, 12, 0);
+
+      when(resourceRepository.findAll(anySpec())).thenReturn(java.util.List.of(activeResource));
+      when(reservationRepository.findByResource_IdInAndStatusIn(anyCollection(), anyCollection()))
+          .thenReturn(java.util.List.of());
+
+      Page<ResourceResponse> result = resourceService.list(null, "会議", from, to, false, pageable);
+
+      assertThat(result.getContent()).hasSize(1);
+      assertThat(result.getTotalElements()).isEqualTo(1);
     }
   }
 
