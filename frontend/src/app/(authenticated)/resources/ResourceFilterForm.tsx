@@ -16,6 +16,7 @@ import { RESOURCE_CATEGORY_LABELS } from "@/lib/labels";
 
 interface ResourceFilterFormProps {
   defaultCategory?: string;
+  defaultKeyword?: string;
   defaultFrom?: string;
   defaultTo?: string;
 }
@@ -23,11 +24,12 @@ interface ResourceFilterFormProps {
 /**
  * リソース一覧のフィルタフォーム（クライアントコンポーネント）。
  *
- * カテゴリフィルタ・空き確認（from/to）の入力を受け取り、
+ * カテゴリフィルタ・キーワード検索・空き確認（from/to）の入力を受け取り、
  * URL の searchParams を更新してサーバーコンポーネントに伝える。
  */
 export function ResourceFilterForm({
   defaultCategory,
+  defaultKeyword,
   defaultFrom,
   defaultTo,
 }: ResourceFilterFormProps) {
@@ -42,10 +44,13 @@ export function ResourceFilterForm({
       const params = new URLSearchParams();
 
       const category = data.get("category") as string;
+      // 前後の空白（全角を含む）を除く。空なら URL に付けず、条件を解除する
+      const keyword = ((data.get("keyword") as string | null) ?? "").trim();
       const from = data.get("from") as string;
       const to = data.get("to") as string;
 
       if (category && category !== "ALL") params.set("category", category);
+      if (keyword) params.set("keyword", keyword);
       if (from) params.set("from", from);
       if (to) params.set("to", to);
 
@@ -61,6 +66,20 @@ export function ResourceFilterForm({
   return (
     <form onSubmit={handleSubmit} className="rounded-lg border bg-card p-4 space-y-4">
       <h2 className="text-sm font-semibold">フィルタ・空き確認</h2>
+      {/* キーワード（リソース名または説明への部分一致） */}
+      <div className="space-y-1">
+        <Label htmlFor="keyword">キーワード</Label>
+        <Input
+          id="keyword"
+          name="keyword"
+          type="text"
+          autoComplete="off"
+          placeholder="名称または説明で検索"
+          defaultValue={defaultKeyword}
+          data-testid="resource-filter-keyword-input"
+        />
+      </div>
+
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
         {/* カテゴリ */}
         <div className="space-y-1">
