@@ -11,6 +11,8 @@ import com.example.bookflow.support.BaseControllerTest;
 import com.example.bookflow.support.WithMockAdmin;
 import com.example.bookflow.support.WithMockMember;
 import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.UUID;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -42,6 +44,19 @@ class ResourceControllerTest extends BaseControllerTest {
 
   private static final LocalDateTime RESERVATION_START = LocalDateTime.of(2025, 6, 2, 10, 0);
   private static final LocalDateTime RESERVATION_END = LocalDateTime.of(2025, 6, 2, 12, 0);
+
+  // ---- キーワード検索テスト用の追加リソース ID（各テストで挿入し、テスト後に削除する） ----
+  private static final UUID KW_EQUIPMENT_WITH_DESC_ID =
+      UUID.fromString("10000000-0000-0000-0000-0000000000a1");
+  private static final UUID KW_INACTIVE_ROOM_ID =
+      UUID.fromString("10000000-0000-0000-0000-0000000000a2");
+  private static final UUID KW_SYMBOL_NAME_ID =
+      UUID.fromString("10000000-0000-0000-0000-0000000000a3");
+  private static final UUID KW_ENGLISH_NAME_ID =
+      UUID.fromString("10000000-0000-0000-0000-0000000000a4");
+
+  /** 各テストで挿入した追加リソースの ID。{@link #deleteExtraResources()} で削除する。 */
+  private final List<UUID> extraResourceIds = new ArrayList<>();
 
   @Autowired private JdbcTemplate jdbcTemplate;
 
@@ -195,6 +210,198 @@ class ResourceControllerTest extends BaseControllerTest {
                 .accept(MediaType.APPLICATION_JSON))
         .andExpect(status().isBadRequest())
         .andExpect(jsonPath("$.code").value("VALIDATION_ERROR"));
+  }
+
+  // ---------------------------------------------------------------------------
+  // GET /api/resources?keyword — キーワード検索
+  //
+  // シード: 「第1会議室」（ROOM・有効・説明なし）と「旧備品A」（EQUIPMENT・無効）。
+  // 各テストで必要な追加リソースを insertResource で挿入する。
+  // ---------------------------------------------------------------------------
+
+  @AfterEach
+  void deleteExtraResources() {
+    extraResourceIds.forEach(id -> jdbcTemplate.update("DELETE FROM resources WHERE id = ?", id));
+    extraResourceIds.clear();
+  }
+
+  private void insertResource(
+      UUID id, String name, String category, boolean isActive, String description) {
+    jdbcTemplate.update(
+        "INSERT INTO resources (id, name, category, requires_approval, is_active, description,"
+            + " created_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
+        id,
+        name,
+        category,
+        false,
+        isActive,
+        description,
+        LocalDateTime.of(2025, 4, 1, 9, 0));
+    extraResourceIds.add(id);
+  }
+
+  private static String contentWithId(UUID id) {
+    return "$.content[?(@.id == '" + id + "')]";
+  }
+
+  @Test
+  @WithMockMember
+  void list_keywordMatchesNameOrDescription_returnsOnlyMatchingResources() throws Exception {
+    // 名称に一致（シードの「第1会議室」）と、説明に一致（追加リソース）の両方が返る。
+    // 件数（totalElements）を検証するため、他のテストが残すデータ（例：create テストの「新会議室」）に
+    // 一致しない語「第1会議室」を使う
+    insertResource(KW_EQUIPMENT_WITH_DESC_ID, "ワイヤレスマイク", "EQUIPMENT", true, "第1会議室で使うマイク");
+    insertResource(KW_INACTIVE_ROOM_ID, "第1会議室の予備", "ROOM", false, null);
+
+    mockMvc
+        .perform(get("/api/resources").param("keyword", "第1会議室").accept(MediaType.APPLICATION_JSON))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath(contentWithId(ACTIVE_RESOURCE_ID)).exists())
+        .andExpect(jsonPath(contentWithId(KW_EQUIPMENT_WITH_DESC_ID)).exists())
+        // 一致しない（シードの「旧備品A」）、MEMBER には無効リソースが見えない（「第1会議室の予備」）
+        .andExpect(jsonPath(contentWithId(INACTIVE_RESOURCE_ID)).doesNotExist())
+        .andExpect(jsonPath(contentWithId(KW_INACTIVE_ROOM_ID)).doesNotExist())
+        .andExpect(jsonPath("$.totalElements").value(2));
+  }
+
+  @Test
+  @WithMockAdmin
+  void list_adminWithKeyword_includesInactiveMatches() throws Exception {
+    insertResource(KW_INACTIVE_ROOM_ID, "予備会議室", "ROOM", false, null);
+
+    mockMvc
+        .perform(get("/api/resources").param("keyword", "会議室").accept(MediaType.APPLICATION_JSON))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath(contentWithId(ACTIVE_RESOURCE_ID)).exists())
+        .andExpect(jsonPath(contentWithId(KW_INACTIVE_ROOM_ID)).exists());
+  }
+
+  @Test
+  @WithMockMember
+  void list_keywordWithDifferentCase_matchesIgnoringCase() throws Exception {
+    insertResource(KW_ENGLISH_NAME_ID, "Projector-X", "EQUIPMENT", true, null);
+
+    mockMvc
+        .perform(
+            get("/api/resources").param("keyword", "pROJECTOR").accept(MediaType.APPLICATION_JSON))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath(contentWithId(KW_ENGLISH_NAME_ID)).exists())
+        .andExpect(jsonPath(contentWithId(ACTIVE_RESOURCE_ID)).doesNotExist());
+  }
+
+  @Test
+  @WithMockMember
+  void list_keywordMatchesNameOfResourceWithoutDescription_returnsResource() throws Exception {
+    // シードの「第1会議室」は description が null。名称だけで見つかる
+    mockMvc
+        .perform(get("/api/resources").param("keyword", "第1").accept(MediaType.APPLICATION_JSON))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath(contentWithId(ACTIVE_RESOURCE_ID)).exists());
+  }
+
+  @Test
+  @WithMockMember
+  void list_keywordWithSurroundingSpaces_trimsBeforeMatching() throws Exception {
+    // 半角空白と全角空白の両方を除去して照合する
+    mockMvc
+        .perform(
+            get("/api/resources").param("keyword", " 　第1　 ").accept(MediaType.APPLICATION_JSON))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath(contentWithId(ACTIVE_RESOURCE_ID)).exists());
+  }
+
+  @Test
+  @WithMockMember
+  void list_blankKeyword_behavesLikeNoKeyword() throws Exception {
+    // 空白のみは未指定と同じ。有効なシードは返り、無効なシードは MEMBER に見えないまま
+    mockMvc
+        .perform(get("/api/resources").param("keyword", "   ").accept(MediaType.APPLICATION_JSON))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath(contentWithId(ACTIVE_RESOURCE_ID)).exists())
+        .andExpect(jsonPath(contentWithId(INACTIVE_RESOURCE_ID)).doesNotExist());
+  }
+
+  @Test
+  @WithMockMember
+  void list_emptyKeyword_behavesLikeNoKeyword() throws Exception {
+    mockMvc
+        .perform(get("/api/resources").param("keyword", "").accept(MediaType.APPLICATION_JSON))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath(contentWithId(ACTIVE_RESOURCE_ID)).exists());
+  }
+
+  @Test
+  @WithMockMember
+  void list_keywordWithPercent_treatsPercentAsLiteral() throws Exception {
+    // 「%」がワイルドカードなら全件に一致してしまう。文字として照合するので「100%」を含むものだけ
+    insertResource(KW_SYMBOL_NAME_ID, "100%対応サーバ棚", "EQUIPMENT", true, null);
+
+    mockMvc
+        .perform(get("/api/resources").param("keyword", "%").accept(MediaType.APPLICATION_JSON))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath(contentWithId(KW_SYMBOL_NAME_ID)).exists())
+        .andExpect(jsonPath(contentWithId(ACTIVE_RESOURCE_ID)).doesNotExist());
+  }
+
+  @Test
+  @WithMockMember
+  void list_keywordWithUnderscore_treatsUnderscoreAsLiteral() throws Exception {
+    // 「_」がワイルドカードなら任意の 1 文字に一致してしまう。文字として照合する
+    insertResource(KW_SYMBOL_NAME_ID, "ラック", "EQUIPMENT", true, "棚番_A");
+
+    mockMvc
+        .perform(get("/api/resources").param("keyword", "_").accept(MediaType.APPLICATION_JSON))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath(contentWithId(KW_SYMBOL_NAME_ID)).exists())
+        .andExpect(jsonPath(contentWithId(ACTIVE_RESOURCE_ID)).doesNotExist());
+  }
+
+  @Test
+  @WithMockMember
+  void list_keywordNotMatchingAnything_returnsEmptyPage() throws Exception {
+    mockMvc
+        .perform(
+            get("/api/resources").param("keyword", "存在しない語").accept(MediaType.APPLICATION_JSON))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.content").isEmpty())
+        .andExpect(jsonPath("$.totalElements").value(0));
+  }
+
+  @Test
+  @WithMockMember
+  void list_keywordWithCategory_combinesWithAnd() throws Exception {
+    insertResource(KW_EQUIPMENT_WITH_DESC_ID, "ワイヤレスマイク", "EQUIPMENT", true, "会議室で使えるマイク");
+
+    // 「会議室」に一致するのは ROOM のシード（名称）と EQUIPMENT の追加リソース（説明）。カテゴリで後者だけに絞る
+    mockMvc
+        .perform(
+            get("/api/resources")
+                .param("keyword", "会議室")
+                .param("category", "EQUIPMENT")
+                .accept(MediaType.APPLICATION_JSON))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath(contentWithId(KW_EQUIPMENT_WITH_DESC_ID)).exists())
+        .andExpect(jsonPath(contentWithId(ACTIVE_RESOURCE_ID)).doesNotExist());
+  }
+
+  @Test
+  @WithMockMember
+  void list_keywordWithTimeRange_combinesWithAndAndCountsFilteredTotal() throws Exception {
+    insertResource(KW_EQUIPMENT_WITH_DESC_ID, "ワイヤレスマイク", "EQUIPMENT", true, "第1会議室で使うマイク");
+
+    // 「第1会議室」に一致する 2 件のうち、シードの「第1会議室」は 10:00〜12:00 が予約済み。
+    // 件数を検証するため、他のテストが残すデータに一致しない語を使う
+    mockMvc
+        .perform(
+            get("/api/resources")
+                .param("keyword", "第1会議室")
+                .param("from", "2025-06-02T09:00:00")
+                .param("to", "2025-06-02T11:00:00")
+                .accept(MediaType.APPLICATION_JSON))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath(contentWithId(ACTIVE_RESOURCE_ID)).doesNotExist())
+        .andExpect(jsonPath(contentWithId(KW_EQUIPMENT_WITH_DESC_ID)).exists())
+        .andExpect(jsonPath("$.totalElements").value(1));
   }
 
   // ---------------------------------------------------------------------------
