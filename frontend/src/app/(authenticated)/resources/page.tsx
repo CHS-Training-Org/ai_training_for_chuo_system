@@ -10,6 +10,7 @@ import { RESOURCE_CATEGORY_LABELS } from "@/lib/labels";
 
 interface SearchParams {
   category?: string;
+  keyword?: string;
   from?: string;
   to?: string;
   page?: string;
@@ -18,7 +19,7 @@ interface SearchParams {
 /**
  * リソース一覧画面（screen-spec.md §リソース /resources 準拠）。
  *
- * カテゴリフィルタ・空き確認フォーム（from/to）・リソースカードリストを表示する。
+ * キーワード検索・カテゴリフィルタ・空き確認フォーム（from/to）・リソースカードリストを表示する。
  * ADMIN は is_active=false のリソースもグレーアウト表示する（BE 側でロール判定）。
  */
 export default async function ResourcesPage({
@@ -32,12 +33,23 @@ export default async function ResourcesPage({
 
   const resources = await listResourcesAction({
     category: params.category,
+    keyword: params.keyword,
     from: params.from,
     to: params.to,
     page: params.page ? Number(params.page) : 0,
   });
 
   const hasTimeFilter = Boolean(params.from && params.to);
+  const hasKeyword = Boolean(params.keyword?.trim());
+
+  let emptyMessage = "リソースがありません。";
+  if (hasTimeFilter && hasKeyword) {
+    emptyMessage = "指定した時間帯に、キーワードに一致する空きリソースがありません。";
+  } else if (hasTimeFilter) {
+    emptyMessage = "指定した時間帯に空きのあるリソースがありません。";
+  } else if (hasKeyword) {
+    emptyMessage = "キーワードに一致するリソースがありません。";
+  }
 
   return (
     <div className="space-y-6">
@@ -56,6 +68,7 @@ export default async function ResourcesPage({
       {/* フィルタフォーム */}
       <ResourceFilterForm
         defaultCategory={params.category}
+        defaultKeyword={params.keyword}
         defaultFrom={params.from}
         defaultTo={params.to}
       />
@@ -70,11 +83,7 @@ export default async function ResourcesPage({
       {/* リソースカードリスト */}
       <Suspense fallback={<p className="text-muted-foreground">読み込み中...</p>}>
         {resources.content.length === 0 ? (
-          <p className="text-muted-foreground">
-            {hasTimeFilter
-              ? "指定した時間帯に空きのあるリソースがありません。"
-              : "リソースがありません。"}
-          </p>
+          <p className="text-muted-foreground">{emptyMessage}</p>
         ) : (
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {resources.content.map((resource) => (
