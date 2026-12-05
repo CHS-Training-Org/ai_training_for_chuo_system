@@ -10,6 +10,7 @@ import { RESOURCE_CATEGORY_LABELS } from "@/lib/labels";
 
 interface SearchParams {
   category?: string;
+  keyword?: string;
   from?: string;
   to?: string;
   page?: string;
@@ -18,7 +19,7 @@ interface SearchParams {
 /**
  * リソース一覧画面（screen-spec.md §リソース /resources 準拠）。
  *
- * カテゴリフィルタ・空き確認フォーム（from/to）・リソースカードリストを表示する。
+ * カテゴリフィルタ・キーワード検索・空き確認フォーム（from/to）・リソースカードリストを表示する。
  * ADMIN は is_active=false のリソースもグレーアウト表示する（BE 側でロール判定）。
  */
 export default async function ResourcesPage({
@@ -32,12 +33,15 @@ export default async function ResourcesPage({
 
   const resources = await listResourcesAction({
     category: params.category,
+    keyword: params.keyword,
     from: params.from,
     to: params.to,
     page: params.page ? Number(params.page) : 0,
   });
 
   const hasTimeFilter = Boolean(params.from && params.to);
+  const hasKeyword = Boolean(params.keyword?.trim());
+  const hasAnyFilter = hasTimeFilter || hasKeyword || Boolean(params.category);
 
   return (
     <div className="space-y-6">
@@ -54,8 +58,11 @@ export default async function ResourcesPage({
       </div>
 
       {/* フィルタフォーム */}
+      {/* key: URL の条件が変わったら（リセット含む）入力欄を作り直し、defaultValue を反映させる */}
       <ResourceFilterForm
+        key={`${params.category ?? ""}|${params.keyword ?? ""}|${params.from ?? ""}|${params.to ?? ""}`}
         defaultCategory={params.category}
+        defaultKeyword={params.keyword}
         defaultFrom={params.from}
         defaultTo={params.to}
       />
@@ -73,7 +80,9 @@ export default async function ResourcesPage({
           <p className="text-muted-foreground">
             {hasTimeFilter
               ? "指定した時間帯に空きのあるリソースがありません。"
-              : "リソースがありません。"}
+              : hasAnyFilter
+                ? "条件に一致するリソースがありません。"
+                : "リソースがありません。"}
           </p>
         ) : (
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
