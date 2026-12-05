@@ -1,5 +1,6 @@
 package com.example.bookflow.presentation;
 
+import static org.hamcrest.Matchers.containsInAnyOrder;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -11,7 +12,10 @@ import com.example.bookflow.support.BaseControllerTest;
 import com.example.bookflow.support.WithMockAdmin;
 import com.example.bookflow.support.WithMockMember;
 import java.time.LocalDateTime;
+import java.util.Arrays;
+import java.util.List;
 import java.util.UUID;
+import org.hamcrest.Matcher;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -39,6 +43,17 @@ class ResourceControllerTest extends BaseControllerTest {
       UUID.fromString("10000000-0000-0000-0000-000000000011");
   private static final UUID RESERVATION_ID =
       UUID.fromString("10000000-0000-0000-0000-000000000020");
+
+  // ---- キーワード検索テスト用リソース（名称・説明に共通の語 "zqx" を含む） ----
+  private static final UUID KW_NAME_ID = UUID.fromString("10000000-0000-0000-0000-000000000030");
+  private static final UUID KW_DESC_ID = UUID.fromString("10000000-0000-0000-0000-000000000031");
+  private static final UUID KW_PERCENT_ID = UUID.fromString("10000000-0000-0000-0000-000000000032");
+  private static final UUID KW_UNDERSCORE_ID =
+      UUID.fromString("10000000-0000-0000-0000-000000000033");
+  private static final UUID KW_INACTIVE_ID =
+      UUID.fromString("10000000-0000-0000-0000-000000000034");
+  private static final List<UUID> KW_IDS =
+      List.of(KW_NAME_ID, KW_DESC_ID, KW_PERCENT_ID, KW_UNDERSCORE_ID, KW_INACTIVE_ID);
 
   private static final LocalDateTime RESERVATION_START = LocalDateTime.of(2025, 6, 2, 10, 0);
   private static final LocalDateTime RESERVATION_END = LocalDateTime.of(2025, 6, 2, 12, 0);
@@ -113,6 +128,7 @@ class ResourceControllerTest extends BaseControllerTest {
     jdbcTemplate.update("DELETE FROM reservations WHERE id = ?", RESERVATION_ID);
     jdbcTemplate.update("DELETE FROM resources WHERE id = ?", ACTIVE_RESOURCE_ID);
     jdbcTemplate.update("DELETE FROM resources WHERE id = ?", INACTIVE_RESOURCE_ID);
+    KW_IDS.forEach(id -> jdbcTemplate.update("DELETE FROM resources WHERE id = ?", id));
     jdbcTemplate.update("DELETE FROM users WHERE id = ?", USER_ID);
     jdbcTemplate.update("DELETE FROM users WHERE id = ?", ADMIN_USER_ID);
     jdbcTemplate.update("DELETE FROM departments WHERE id = ?", DEPT_ID);
@@ -195,6 +211,198 @@ class ResourceControllerTest extends BaseControllerTest {
                 .accept(MediaType.APPLICATION_JSON))
         .andExpect(status().isBadRequest())
         .andExpect(jsonPath("$.code").value("VALIDATION_ERROR"));
+  }
+
+  // ---------------------------------------------------------------------------
+  // GET /api/resources?keyword — キーワード検索（H2 上で実際に SQL を発行して検証する）
+  // ---------------------------------------------------------------------------
+
+  /** キーワード検索用に 5 件のリソースを登録する。説明文が null の行を含む。 */
+  private void seedKeywordResources() {
+    insertResource(KW_NAME_ID, "ZQX会議室", "ROOM", true, null);
+    insertResource(KW_DESC_ID, "別名の機材", "EQUIPMENT", true, "ご利用はzqxまで");
+    insertResource(KW_PERCENT_ID, "ZQX%割引室", "ROOM", true, null);
+    insertResource(KW_UNDERSCORE_ID, "ZQX_倉庫", "VEHICLE", true, null);
+    insertResource(KW_INACTIVE_ID, "ZQX旧会議室", "ROOM", false, null);
+  }
+
+  private void insertResource(
+      UUID id, String name, String category, boolean isActive, String description) {
+    jdbcTemplate.update(
+        "INSERT INTO resources (id, name, category, requires_approval, is_active, description, created_at)"
+            + " VALUES (?, ?, ?, ?, ?, ?, ?)",
+        id,
+        name,
+        category,
+        false,
+        isActive,
+        description,
+        LocalDateTime.of(2025, 4, 1, 9, 0));
+  }
+
+  /** レスポンスの content の id が、順不同で expected と完全に一致することを表す。 */
+  private static Matcher<Iterable<? extends String>> contentIds(UUID... expected) {
+    return containsInAnyOrder(Arrays.stream(expected).map(UUID::toString).toArray(String[]::new));
+  }
+
+  @Test
+  @WithMockMember
+  void list_keywordMatchingNameAndDescription_isCaseInsensitiveAndExcludesInactive()
+      throws Exception {
+    seedKeywordResources();
+
+    // 名称は大文字・検索語は小文字。説明文だけに含む行もヒットし、無効リソースは MEMBER には出ない
+    mockMvc
+        .perform(get("/api/resources").param("keyword", "zqx").accept(MediaType.APPLICATION_JSON))
+        .andExpect(status().isOk())
+        .andExpect(
+            jsonPath(
+                "$.content[*].id",
+                contentIds(KW_NAME_ID, KW_DESC_ID, KW_PERCENT_ID, KW_UNDERSCORE_ID)));
+  }
+
+  @Test
+  @WithMockMember
+  void list_keywordOnlyInDescription_returnsThatResource() throws Exception {
+    seedKeywordResources();
+
+    // 説明文が null の行があっても、エラーにならず説明文に含む行だけが返る
+    mockMvc
+        .perform(get("/api/resources").param("keyword", "ご利用").accept(MediaType.APPLICATION_JSON))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.content[*].id", contentIds(KW_DESC_ID)));
+  }
+
+  @Test
+  @WithMockAdmin
+  void list_adminWithKeyword_includesInactiveResource() throws Exception {
+    seedKeywordResources();
+
+    mockMvc
+        .perform(get("/api/resources").param("keyword", "ZQX").accept(MediaType.APPLICATION_JSON))
+        .andExpect(status().isOk())
+        .andExpect(
+            jsonPath(
+                "$.content[*].id",
+                contentIds(
+                    KW_NAME_ID, KW_DESC_ID, KW_PERCENT_ID, KW_UNDERSCORE_ID, KW_INACTIVE_ID)));
+  }
+
+  @Test
+  @WithMockMember
+  void list_keywordWithSurroundingSpaces_isTrimmed() throws Exception {
+    seedKeywordResources();
+
+    mockMvc
+        .perform(
+            get("/api/resources").param("keyword", "  zqx　 ").accept(MediaType.APPLICATION_JSON))
+        .andExpect(status().isOk())
+        .andExpect(
+            jsonPath(
+                "$.content[*].id",
+                contentIds(KW_NAME_ID, KW_DESC_ID, KW_PERCENT_ID, KW_UNDERSCORE_ID)));
+  }
+
+  @Test
+  @WithMockMember
+  void list_blankKeyword_isTreatedAsNoFilter() throws Exception {
+    seedKeywordResources();
+
+    // 空白のみは未指定扱い。キーワードに関係なく既存のリソースも返る
+    mockMvc
+        .perform(get("/api/resources").param("keyword", "   ").accept(MediaType.APPLICATION_JSON))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.content[?(@.id == '" + ACTIVE_RESOURCE_ID + "')]").exists())
+        .andExpect(jsonPath("$.content[?(@.id == '" + KW_DESC_ID + "')]").exists());
+  }
+
+  @Test
+  @WithMockMember
+  void list_keywordWithUnderscore_matchesLiteralUnderscoreOnly() throws Exception {
+    seedKeywordResources();
+
+    // "_" がワイルドカードなら "ZQX会議室" なども一致してしまう。文字どおりなら "ZQX_倉庫" だけ
+    mockMvc
+        .perform(get("/api/resources").param("keyword", "zqx_").accept(MediaType.APPLICATION_JSON))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.content[*].id", contentIds(KW_UNDERSCORE_ID)));
+  }
+
+  @Test
+  @WithMockMember
+  void list_keywordWithPercent_matchesLiteralPercentOnly() throws Exception {
+    seedKeywordResources();
+
+    // "%" がワイルドカードなら "zqx" を含む全行が一致してしまう。文字どおりなら "ZQX%割引室" だけ
+    mockMvc
+        .perform(get("/api/resources").param("keyword", "zqx%").accept(MediaType.APPLICATION_JSON))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.content[*].id", contentIds(KW_PERCENT_ID)));
+  }
+
+  @Test
+  @WithMockMember
+  void list_keywordWithCategory_isCombinedWithAnd() throws Exception {
+    seedKeywordResources();
+
+    // キーワード "zqx" かつ ROOM。EQUIPMENT・VEHICLE の行と、無効な ROOM は除かれる
+    mockMvc
+        .perform(
+            get("/api/resources")
+                .param("keyword", "zqx")
+                .param("category", "ROOM")
+                .accept(MediaType.APPLICATION_JSON))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.content[*].id", contentIds(KW_NAME_ID, KW_PERCENT_ID)));
+  }
+
+  @Test
+  @WithMockMember
+  void list_keywordWithTimeRange_excludesOccupiedResource() throws Exception {
+    seedKeywordResources();
+
+    // "会議室" に一致するのは、予約で占有済みの "第1会議室"・空きの "ZQX会議室"・無効な "ZQX旧会議室"。
+    // 占有済みは空きフィルタで、無効は MEMBER 向けの絞り込みで除かれ、"ZQX会議室" だけが残る
+    mockMvc
+        .perform(
+            get("/api/resources")
+                .param("keyword", "会議室")
+                .param("from", "2025-06-02T09:00:00")
+                .param("to", "2025-06-02T11:00:00")
+                .accept(MediaType.APPLICATION_JSON))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.content[*].id", contentIds(KW_NAME_ID)));
+  }
+
+  @Test
+  @WithMockMember
+  void list_keywordWithNoMatch_returnsEmptyPage() throws Exception {
+    seedKeywordResources();
+
+    mockMvc
+        .perform(
+            get("/api/resources").param("keyword", "存在しない語zzz").accept(MediaType.APPLICATION_JSON))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.content").isEmpty())
+        .andExpect(jsonPath("$.totalElements").value(0));
+  }
+
+  @Test
+  @WithMockMember
+  void list_keywordWithPaging_countsOnlyMatchingResources() throws Exception {
+    seedKeywordResources();
+
+    // 一致は 4 件。size=2 の 1 ページ目は 2 件で、総件数は絞り込み後の 4 件になる
+    mockMvc
+        .perform(
+            get("/api/resources")
+                .param("keyword", "zqx")
+                .param("size", "2")
+                .param("page", "0")
+                .accept(MediaType.APPLICATION_JSON))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.content.length()").value(2))
+        .andExpect(jsonPath("$.totalElements").value(4));
   }
 
   // ---------------------------------------------------------------------------
