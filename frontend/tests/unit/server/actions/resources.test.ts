@@ -52,6 +52,53 @@ describe("listResourcesAction", () => {
     expect(result.content).toHaveLength(1);
   });
 
+  it("keyword 指定時: keyword をクエリパラメータとして API に渡す", async () => {
+    let received: URLSearchParams | undefined;
+    server.use(
+      http.get("/api/backend/resources", ({ request }) => {
+        received = new URL(request.url).searchParams;
+        return HttpResponse.json({
+          content: [],
+          totalElements: 0,
+          totalPages: 0,
+          number: 0,
+          size: 20,
+          first: true,
+          last: true,
+        });
+      }),
+    );
+
+    await listResourcesAction({ keyword: "会議室", category: "ROOM" });
+
+    expect(received?.get("keyword")).toBe("会議室");
+    expect(received?.get("category")).toBe("ROOM");
+  });
+
+  it("keyword 未指定または空: keyword パラメータを付けない", async () => {
+    const received: URLSearchParams[] = [];
+    server.use(
+      http.get("/api/backend/resources", ({ request }) => {
+        received.push(new URL(request.url).searchParams);
+        return HttpResponse.json({
+          content: [],
+          totalElements: 0,
+          totalPages: 0,
+          number: 0,
+          size: 20,
+          first: true,
+          last: true,
+        });
+      }),
+    );
+
+    await listResourcesAction();
+    await listResourcesAction({ keyword: "" });
+
+    expect(received).toHaveLength(2);
+    expect(received.every((p) => !p.has("keyword"))).toBe(true);
+  });
+
   it("401 時: ApiClientError をスローする", async () => {
     server.use(
       http.get("/api/backend/resources", () => {
