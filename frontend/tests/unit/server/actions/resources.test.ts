@@ -5,7 +5,11 @@
 import { describe, it, expect, vi } from "vitest";
 import { http, HttpResponse } from "msw";
 import { server } from "../../msw/server";
-import { MOCK_RESOURCE_RESPONSE, MOCK_AVAILABILITY_SLOTS } from "../../msw/handlers";
+import {
+  MOCK_RESOURCE_RESPONSE,
+  MOCK_RESOURCE_LIST_RESPONSE,
+  MOCK_AVAILABILITY_SLOTS,
+} from "../../msw/handlers";
 
 // Next.js サーバー専用モジュールをモック
 vi.mock("next/navigation", () => ({
@@ -50,6 +54,38 @@ describe("listResourcesAction", () => {
     // MSW がクエリパラメータを受け取っても同じレスポンスを返す（パラメータ検証はBE側）
     const result = await listResourcesAction({ category: "ROOM" });
     expect(result.content).toHaveLength(1);
+  });
+
+  it("keyword を渡すと、クエリパラメータに付与される", async () => {
+    let requestedUrl = "";
+    server.use(
+      http.get("/api/backend/resources", ({ request }) => {
+        requestedUrl = request.url;
+        return HttpResponse.json(MOCK_RESOURCE_LIST_RESPONSE);
+      }),
+    );
+
+    await listResourcesAction({ keyword: "会議" });
+
+    expect(new URL(requestedUrl).searchParams.get("keyword")).toBe("会議");
+  });
+
+  it("keyword が未指定または空文字なら、クエリパラメータに付与されない", async () => {
+    const urls: string[] = [];
+    server.use(
+      http.get("/api/backend/resources", ({ request }) => {
+        urls.push(request.url);
+        return HttpResponse.json(MOCK_RESOURCE_LIST_RESPONSE);
+      }),
+    );
+
+    await listResourcesAction({ category: "ROOM" });
+    await listResourcesAction({ keyword: "" });
+
+    expect(urls).toHaveLength(2);
+    for (const url of urls) {
+      expect(new URL(url).searchParams.has("keyword")).toBe(false);
+    }
   });
 
   it("401 時: ApiClientError をスローする", async () => {
