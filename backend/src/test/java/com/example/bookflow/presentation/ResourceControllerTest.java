@@ -11,6 +11,7 @@ import com.example.bookflow.support.BaseControllerTest;
 import com.example.bookflow.support.WithMockAdmin;
 import com.example.bookflow.support.WithMockMember;
 import java.time.LocalDateTime;
+import java.util.List;
 import java.util.UUID;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -42,6 +43,16 @@ class ResourceControllerTest extends BaseControllerTest {
 
   private static final LocalDateTime RESERVATION_START = LocalDateTime.of(2025, 6, 2, 10, 0);
   private static final LocalDateTime RESERVATION_END = LocalDateTime.of(2025, 6, 2, 12, 0);
+
+  private static final UUID PROJECTOR_ID = UUID.fromString("10000000-0000-0000-0000-000000000031");
+  private static final UUID PERCENT_ID = UUID.fromString("10000000-0000-0000-0000-000000000032");
+  private static final UUID PERCENT_OTHER_ID =
+      UUID.fromString("10000000-0000-0000-0000-000000000033");
+  private static final UUID UNDERSCORE_ID = UUID.fromString("10000000-0000-0000-0000-000000000034");
+  private static final UUID UNDERSCORE_OTHER_ID =
+      UUID.fromString("10000000-0000-0000-0000-000000000035");
+  private static final List<UUID> EXTRA_IDS =
+      List.of(PROJECTOR_ID, PERCENT_ID, PERCENT_OTHER_ID, UNDERSCORE_ID, UNDERSCORE_OTHER_ID);
 
   @Autowired private JdbcTemplate jdbcTemplate;
 
@@ -110,6 +121,9 @@ class ResourceControllerTest extends BaseControllerTest {
 
   @AfterEach
   void deleteSeedData() {
+    for (UUID id : EXTRA_IDS) {
+      jdbcTemplate.update("DELETE FROM resources WHERE id = ?", id);
+    }
     jdbcTemplate.update("DELETE FROM reservations WHERE id = ?", RESERVATION_ID);
     jdbcTemplate.update("DELETE FROM resources WHERE id = ?", ACTIVE_RESOURCE_ID);
     jdbcTemplate.update("DELETE FROM resources WHERE id = ?", INACTIVE_RESOURCE_ID);
@@ -447,5 +461,154 @@ class ResourceControllerTest extends BaseControllerTest {
         .perform(get("/api/resources").accept(MediaType.APPLICATION_JSON))
         .andExpect(status().isUnauthorized())
         .andExpect(jsonPath("$.code").value("UNAUTHORIZED"));
+  }
+
+  // ---------------------------------------------------------------------------
+  // keyword 検索
+  // ---------------------------------------------------------------------------
+
+  private void insertExtraResource(UUID id, String name, String description) {
+    jdbcTemplate.update(
+        "INSERT INTO resources (id, name, category, requires_approval, is_active, description, created_at)"
+            + " VALUES (?, ?, ?, ?, ?, ?, ?)",
+        id,
+        name,
+        "EQUIPMENT",
+        false,
+        true,
+        description,
+        LocalDateTime.of(2025, 4, 1, 9, 0));
+  }
+
+  private void insertKeywordData() {
+    insertExtraResource(PROJECTOR_ID, "Projector X1", "HDMI対応");
+    insertExtraResource(PERCENT_ID, "Spare 100%", null);
+    insertExtraResource(PERCENT_OTHER_ID, "Spare 100x", null);
+    insertExtraResource(UNDERSCORE_ID, "Cable_A", null);
+    insertExtraResource(UNDERSCORE_OTHER_ID, "CableXA", null);
+  }
+
+  @Test
+  @WithMockMember
+  void list_keywordMatchesNameIgnoringCase_returnsMatchingOnly() throws Exception {
+    insertKeywordData();
+    mockMvc
+        .perform(
+            get("/api/resources").param("keyword", "pROJECTOR").accept(MediaType.APPLICATION_JSON))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.totalElements").value(1))
+        .andExpect(jsonPath("$.content[0].id").value(PROJECTOR_ID.toString()));
+  }
+
+  @Test
+  @WithMockMember
+  void list_keywordMatchesDescription_returnsResource() throws Exception {
+    insertKeywordData();
+    mockMvc
+        .perform(get("/api/resources").param("keyword", "hdmi").accept(MediaType.APPLICATION_JSON))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.totalElements").value(1))
+        .andExpect(jsonPath("$.content[0].id").value(PROJECTOR_ID.toString()));
+  }
+
+  @Test
+  @WithMockMember
+  void list_keywordWithSurroundingSpaces_isTrimmed() throws Exception {
+    mockMvc
+        .perform(
+            get("/api/resources").param("keyword", "  第1会議  ").accept(MediaType.APPLICATION_JSON))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.content[?(@.id == '" + ACTIVE_RESOURCE_ID + "')]").exists());
+  }
+
+  @Test
+  @WithMockMember
+  void list_blankKeyword_isTreatedAsUnspecified() throws Exception {
+    mockMvc
+        .perform(get("/api/resources").param("keyword", "   ").accept(MediaType.APPLICATION_JSON))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.content[?(@.id == '" + ACTIVE_RESOURCE_ID + "')]").exists());
+  }
+
+  @Test
+  @WithMockMember
+  void list_keywordWithPercent_treatsPercentAsLiteral() throws Exception {
+    insertKeywordData();
+    mockMvc
+        .perform(get("/api/resources").param("keyword", "100%").accept(MediaType.APPLICATION_JSON))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.totalElements").value(1))
+        .andExpect(jsonPath("$.content[0].id").value(PERCENT_ID.toString()));
+  }
+
+  @Test
+  @WithMockMember
+  void list_keywordWithUnderscore_treatsUnderscoreAsLiteral() throws Exception {
+    insertKeywordData();
+    mockMvc
+        .perform(
+            get("/api/resources").param("keyword", "cable_").accept(MediaType.APPLICATION_JSON))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.totalElements").value(1))
+        .andExpect(jsonPath("$.content[0].id").value(UNDERSCORE_ID.toString()));
+  }
+
+  @Test
+  @WithMockMember
+  void list_keywordAndCategory_combinesWithAnd() throws Exception {
+    insertKeywordData();
+    mockMvc
+        .perform(
+            get("/api/resources")
+                .param("keyword", "projector")
+                .param("category", "ROOM")
+                .accept(MediaType.APPLICATION_JSON))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.totalElements").value(0));
+  }
+
+  @Test
+  @WithMockMember
+  void list_keywordMatchesInactiveResource_memberDoesNotSeeIt() throws Exception {
+    mockMvc
+        .perform(get("/api/resources").param("keyword", "旧備品").accept(MediaType.APPLICATION_JSON))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.totalElements").value(0));
+  }
+
+  @Test
+  @WithMockAdmin
+  void list_keywordMatchesInactiveResource_adminSeesIt() throws Exception {
+    mockMvc
+        .perform(get("/api/resources").param("keyword", "旧備品").accept(MediaType.APPLICATION_JSON))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.content[?(@.id == '" + INACTIVE_RESOURCE_ID + "')]").exists());
+  }
+
+  @Test
+  @WithMockMember
+  void list_keywordWithTimeRange_appliesBothFilters() throws Exception {
+    insertKeywordData();
+    // 第1会議室は 10:00〜12:00 が占有済み。keyword に一致しても期間で除外される
+    mockMvc
+        .perform(
+            get("/api/resources")
+                .param("keyword", "第1会議室")
+                .param("from", "2025-06-02T09:00:00")
+                .param("to", "2025-06-02T11:00:00")
+                .accept(MediaType.APPLICATION_JSON))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.totalElements").value(0));
+    // 予約のない Projector は keyword と期間の両方を満たして残る
+    mockMvc
+        .perform(
+            get("/api/resources")
+                .param("keyword", "projector")
+                .param("from", "2025-06-02T09:00:00")
+                .param("to", "2025-06-02T11:00:00")
+                .accept(MediaType.APPLICATION_JSON))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.totalElements").value(1))
+        .andExpect(jsonPath("$.content[0].id").value(PROJECTOR_ID.toString()));
   }
 }
