@@ -52,6 +52,55 @@ describe("listResourcesAction", () => {
     expect(result.content).toHaveLength(1);
   });
 
+  it("keyword 指定時: keyword をクエリパラメータとして BE に渡す", async () => {
+    let captured: URL | undefined;
+    server.use(
+      http.get("/api/backend/resources", ({ request }) => {
+        captured = new URL(request.url);
+        return HttpResponse.json({
+          content: [MOCK_RESOURCE_RESPONSE],
+          totalElements: 1,
+          totalPages: 1,
+          number: 0,
+          size: 20,
+          first: true,
+          last: true,
+        });
+      }),
+    );
+
+    await listResourcesAction({ category: "ROOM", keyword: "会議" });
+
+    expect(captured?.searchParams.get("keyword")).toBe("会議");
+    expect(captured?.searchParams.get("category")).toBe("ROOM");
+  });
+
+  it("keyword 未指定・空文字時: keyword パラメータを付けない", async () => {
+    const captured: URL[] = [];
+    server.use(
+      http.get("/api/backend/resources", ({ request }) => {
+        captured.push(new URL(request.url));
+        return HttpResponse.json({
+          content: [MOCK_RESOURCE_RESPONSE],
+          totalElements: 1,
+          totalPages: 1,
+          number: 0,
+          size: 20,
+          first: true,
+          last: true,
+        });
+      }),
+    );
+
+    await listResourcesAction();
+    await listResourcesAction({ keyword: "" });
+
+    expect(captured).toHaveLength(2);
+    for (const url of captured) {
+      expect(url.searchParams.has("keyword")).toBe(false);
+    }
+  });
+
   it("401 時: ApiClientError をスローする", async () => {
     server.use(
       http.get("/api/backend/resources", () => {
