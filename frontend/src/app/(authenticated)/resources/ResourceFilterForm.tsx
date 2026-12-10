@@ -14,8 +14,12 @@ import {
 } from "@/components/ui/select";
 import { RESOURCE_CATEGORY_LABELS } from "@/lib/labels";
 
+/** キーワードの最大文字数（BE の上限と同じ。リソース名の上限に合わせる）。 */
+const KEYWORD_MAX_LENGTH = 100;
+
 interface ResourceFilterFormProps {
   defaultCategory?: string;
+  defaultKeyword?: string;
   defaultFrom?: string;
   defaultTo?: string;
 }
@@ -23,11 +27,13 @@ interface ResourceFilterFormProps {
 /**
  * リソース一覧のフィルタフォーム（クライアントコンポーネント）。
  *
- * カテゴリフィルタ・空き確認（from/to）の入力を受け取り、
+ * カテゴリフィルタ・キーワード・空き確認（from/to）の入力を受け取り、
  * URL の searchParams を更新してサーバーコンポーネントに伝える。
+ * 送信時は page を付けないため、絞り込み直すと 1 ページ目に戻る。
  */
 export function ResourceFilterForm({
   defaultCategory,
+  defaultKeyword,
   defaultFrom,
   defaultTo,
 }: ResourceFilterFormProps) {
@@ -42,10 +48,12 @@ export function ResourceFilterForm({
       const params = new URLSearchParams();
 
       const category = data.get("category") as string;
+      const keyword = ((data.get("keyword") as string | null) ?? "").trim();
       const from = data.get("from") as string;
       const to = data.get("to") as string;
 
       if (category && category !== "ALL") params.set("category", category);
+      if (keyword) params.set("keyword", keyword);
       if (from) params.set("from", from);
       if (to) params.set("to", to);
 
@@ -62,6 +70,20 @@ export function ResourceFilterForm({
     <form onSubmit={handleSubmit} className="rounded-lg border bg-card p-4 space-y-4">
       <h2 className="text-sm font-semibold">フィルタ・空き確認</h2>
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+        {/* キーワード */}
+        <div className="space-y-1 sm:col-span-3">
+          <Label htmlFor="keyword">キーワード</Label>
+          <Input
+            id="keyword"
+            name="keyword"
+            type="text"
+            maxLength={KEYWORD_MAX_LENGTH}
+            placeholder="リソース名・説明で検索"
+            defaultValue={defaultKeyword}
+            data-testid="resource-filter-form-keyword-input"
+          />
+        </div>
+
         {/* カテゴリ */}
         <div className="space-y-1">
           <Label htmlFor="category">カテゴリ</Label>
