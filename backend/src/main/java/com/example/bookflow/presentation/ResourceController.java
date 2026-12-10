@@ -50,6 +50,9 @@ import org.springframework.web.bind.annotation.RestController;
 @RequestMapping("/api/resources")
 public class ResourceController {
 
+  /** 検索キーワードの最大文字数（リソース名の上限 100 文字に合わせる）。 */
+  private static final int KEYWORD_MAX_LENGTH = 100;
+
   private final ResourceService resourceService;
 
   public ResourceController(ResourceService resourceService) {
@@ -63,6 +66,7 @@ public class ResourceController {
    * {@code PENDING} / {@code APPROVED} の予約が存在しないリソースのみを返す。
    *
    * @param category カテゴリフィルタ（任意）
+   * @param keyword 名前・説明への部分一致キーワード（任意・前後の空白は除去・100 文字以内）
    * @param from 空き確認の開始日時（任意・to と同時指定）
    * @param to 空き確認の終了日時（任意・from と同時指定）
    * @param pageable ページネーション（デフォルト: size=20）
@@ -72,6 +76,7 @@ public class ResourceController {
   @GetMapping
   public Page<ResourceResponse> list(
       @RequestParam(required = false) ResourceCategory category,
+      @RequestParam(required = false) String keyword,
       @RequestParam(required = false) LocalDateTime from,
       @RequestParam(required = false) LocalDateTime to,
       @PageableDefault(size = 20) Pageable pageable,
@@ -80,8 +85,24 @@ public class ResourceController {
     if ((from == null) != (to == null)) {
       throw new ValidationException("from と to は同時に指定してください。");
     }
+    String normalizedKeyword = normalizeKeyword(keyword);
     boolean isAdmin = currentUser.getRole() == Role.ADMIN;
-    return resourceService.list(category, from, to, isAdmin, pageable);
+    return resourceService.list(category, normalizedKeyword, from, to, isAdmin, pageable);
+  }
+
+  /** 前後の空白を除去し、空なら {@code null}（条件なし）にする。除去後に 100 文字を超えたら 400。 */
+  private static String normalizeKeyword(String keyword) {
+    if (keyword == null) {
+      return null;
+    }
+    String trimmed = keyword.strip();
+    if (trimmed.isEmpty()) {
+      return null;
+    }
+    if (trimmed.length() > KEYWORD_MAX_LENGTH) {
+      throw new ValidationException("keyword は " + KEYWORD_MAX_LENGTH + " 文字以内で指定してください。");
+    }
+    return trimmed;
   }
 
   /**
