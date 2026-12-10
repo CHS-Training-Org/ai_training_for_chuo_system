@@ -300,6 +300,23 @@ class ResourceControllerTest extends BaseControllerTest {
 
   @Test
   @WithMockMember
+  void list_withNonMatchingKeywordAndTimeRangeNotOverlapping_excludesResource() throws Exception {
+    // 期間は seed した予約（10:00〜12:00）と重ならないので、期間だけなら「第1会議室」は残る。
+    // キーワードが一致しないことで除外されること = 期間指定ありの経路でもキーワードが効いていること
+    mockMvc
+        .perform(
+            get("/api/resources")
+                .param("keyword", "社用車")
+                .param("from", "2025-06-02T08:00:00")
+                .param("to", "2025-06-02T10:00:00")
+                .accept(MediaType.APPLICATION_JSON))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.totalElements").value(0))
+        .andExpect(jsonPath("$.content[?(@.id == '" + ACTIVE_RESOURCE_ID + "')]").doesNotExist());
+  }
+
+  @Test
+  @WithMockMember
   void list_withKeyword100Chars_returns200() throws Exception {
     mockMvc
         .perform(
