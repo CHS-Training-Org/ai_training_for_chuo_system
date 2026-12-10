@@ -14,12 +14,14 @@ import com.example.bookflow.presentation.dto.UpdateResourceRequest;
 import java.time.LocalDateTime;
 import java.util.Collection;
 import java.util.List;
+import java.util.Locale;
 import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -43,6 +45,8 @@ public class ResourceService {
   private static final List<ReservationStatus> OCCUPIED_STATUSES =
       List.of(ReservationStatus.PENDING, ReservationStatus.APPROVED);
 
+  private static final char LIKE_ESCAPE = '\\';
+
   private final ResourceRepository resourceRepository;
   private final ReservationRepository reservationRepository;
 
@@ -63,6 +67,7 @@ public class ResourceService {
    * PENDING} / {@code APPROVED} の予約が存在するリソースを除外する（Java 側で重複判定）。
    *
    * @param category カテゴリフィルタ（null の場合は全カテゴリ）
+   * @param keyword name / description への部分一致キーワード（大文字小文字無視。null・空白のみの場合は条件なし）
    * @param from 空き確認の開始日時（null の場合はフィルタしない）
    * @param to 空き確認の終了日時（null の場合はフィルタしない）
    * @param isAdmin ADMIN ロールであれば inactive を含む
@@ -72,32 +77,44 @@ public class ResourceService {
   @Transactional(readOnly = true)
   public Page<ResourceResponse> list(
       ResourceCategory category,
+      String keyword,
       LocalDateTime from,
       LocalDateTime to,
       boolean isAdmin,
       Pageable pageable) {
+    Specification<Resource> spec = buildSpec(category, keyword, isAdmin);
     if (from != null && to != null) {
-      return listWithAvailabilityFilter(category, from, to, isAdmin, pageable);
+      return listWithAvailabilityFilter(spec, from, to, pageable);
     }
-    return listPaginated(category, isAdmin, pageable);
+    return resourceRepository.findAll(spec, pageable).map(ResourceResponse::from);
   }
 
-  /** from/to 指定なし：通常ページネーション。 */
-  private Page<ResourceResponse> listPaginated(
-      ResourceCategory category, boolean isAdmin, Pageable pageable) {
-    Page<Resource> page;
-    if (isAdmin) {
-      page =
-          category != null
-              ? resourceRepository.findByCategory(category, pageable)
-              : resourceRepository.findAll(pageable);
-    } else {
-      page =
-          category != null
-              ? resourceRepository.findByCategoryAndIsActiveTrue(category, pageable)
-              : resourceRepository.findByIsActiveTrue(pageable);
+  /** category / is_active / keyword の条件を AND で合成する（条件が無ければ全件）。 */
+  private static Specification<Resource> buildSpec(
+      ResourceCategory category, String keyword, boolean isAdmin) {
+    Specification<Resource> spec = Specification.unrestricted();
+    if (!isAdmin) {
+      spec = spec.and((root, query, cb) -> cb.isTrue(root.get("isActive")));
     }
-    return page.map(ResourceResponse::from);
+    if (category != null) {
+      spec = spec.and((root, query, cb) -> cb.equal(root.get("category"), category));
+    }
+    String trimmed = keyword == null ? "" : keyword.trim();
+    if (!trimmed.isEmpty()) {
+      String pattern = "%" + escapeLike(trimmed.toLowerCase(Locale.ROOT)) + "%";
+      spec =
+          spec.and(
+              (root, query, cb) ->
+                  cb.or(
+                      cb.like(cb.lower(root.get("name")), pattern, LIKE_ESCAPE),
+                      cb.like(cb.lower(root.get("description")), pattern, LIKE_ESCAPE)));
+    }
+    return spec;
+  }
+
+  /** LIKE のワイルドカード（{@code % _}）とエスケープ文字自体を通常の文字として扱うためにエスケープする。 */
+  private static String escapeLike(String value) {
+    return value.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_");
   }
 
   /**
@@ -106,13 +123,9 @@ public class ResourceService {
    * <p>重複するリソース ID を一括取得（1 クエリ）し、候補リストから除外する。
    */
   private Page<ResourceResponse> listWithAvailabilityFilter(
-      ResourceCategory category,
-      LocalDateTime from,
-      LocalDateTime to,
-      boolean isAdmin,
-      Pageable pageable) {
+      Specification<Resource> spec, LocalDateTime from, LocalDateTime to, Pageable pageable) {
     // 1. 候補リソースを全取得（ページネーション前）
-    List<Resource> candidates = fetchAllCandidates(category, isAdmin);
+    List<Resource> candidates = resourceRepository.findAll(spec);
 
     // 2. 候補のうち占有済み予約があるリソース ID を特定（1 クエリ）
     List<UUID> candidateIds = candidates.stream().map(Resource::getId).toList();
@@ -136,18 +149,6 @@ public class ResourceService {
             ? List.of()
             : candidates.subList(start, end).stream().map(ResourceResponse::from).toList();
     return new PageImpl<>(content, pageable, total);
-  }
-
-  private List<Resource> fetchAllCandidates(ResourceCategory category, boolean isAdmin) {
-    if (isAdmin) {
-      return category != null
-          ? resourceRepository.findByCategory(category)
-          : resourceRepository.findAll();
-    } else {
-      return category != null
-          ? resourceRepository.findByCategoryAndIsActiveTrue(category)
-          : resourceRepository.findByIsActiveTrue();
-    }
   }
 
   // ---------------------------------------------------------------------------
