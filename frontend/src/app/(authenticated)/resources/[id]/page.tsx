@@ -4,17 +4,49 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { RESOURCE_CATEGORY_LABELS } from "@/lib/labels";
+import {
+  formatApiDateTime,
+  getVisibleRange,
+  nowInTokyo,
+  parseCalendarParams,
+} from "@/lib/calendar";
+import type { AvailabilitySlot } from "@/lib/types/api";
+import { AvailabilityCalendar } from "./AvailabilityCalendar";
 
 /**
  * リソース詳細画面（screen-spec.md §リソース /resources/{id} 準拠）。
  *
- * リソース情報・空き状況（OccupiedSlot[]）を表示し、「このリソースを予約する」ボタンで
- * /reservations/new へ遷移する（カテゴリ 5 で実装予定）。
- * 空き照会は当日〜7日後の範囲をデフォルト表示する。
+ * リソース情報・空き状況カレンダー（週・月）・空き状況リスト（OccupiedSlot[]）を表示する。
+ * 「このリソースを予約する」ボタンとカレンダーの空き枠から /reservations/new へ遷移する。
+ *
+ * カレンダーの表示モードと基準日は URL のクエリ（`view` と `date`）で決まり、表示期間に合わせて
+ * 空き照会を行う。空き状況リストは当日〜7日後の範囲を表示する。
  */
-export default async function ResourceDetailPage({ params }: { params: Promise<{ id: string }> }) {
+export default async function ResourceDetailPage({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ id: string }>;
+  searchParams: Promise<{ view?: string; date?: string }>;
+}) {
   const { id } = await params;
+  const calendarParams = await searchParams;
   const resource = await getResourceAction(id);
+
+  // カレンダー: 「今」は日本時間の壁時計で取る（サーバーのタイムゾーンは UTC のことがある）
+  const tokyoNow = nowInTokyo();
+  const { view, date } = parseCalendarParams(calendarParams, tokyoNow);
+  const { from: calendarFrom, to: calendarTo } = getVisibleRange(view, date);
+  let calendarSlots: AvailabilitySlot[] | null = null;
+  try {
+    calendarSlots = await getAvailabilityAction(
+      id,
+      formatApiDateTime(calendarFrom),
+      formatApiDateTime(calendarTo),
+    );
+  } catch {
+    // 空き照会エラーは無視してリソース詳細は表示する（カレンダーの位置に取得失敗を示す）
+  }
 
   // デフォルトの空き照会範囲: 今日〜7日後
   const now = new Date();
@@ -30,7 +62,7 @@ export default async function ResourceDetailPage({ params }: { params: Promise<{
   }
 
   return (
-    <div className="space-y-6 max-w-2xl">
+    <div className="space-y-6 max-w-5xl">
       {/* 戻るリンク */}
       <Link href="/resources" className="text-sm text-primary hover:underline">
         ← リソース一覧に戻る
@@ -81,7 +113,26 @@ export default async function ResourceDetailPage({ params }: { params: Promise<{
         </Button>
       )}
 
-      {/* 空き状況 */}
+      {/* 空き状況カレンダー */}
+      {calendarSlots ? (
+        <AvailabilityCalendar
+          resourceId={resource.id}
+          isActive={resource.isActive}
+          view={view}
+          date={date}
+          slots={calendarSlots}
+          now={tokyoNow}
+        />
+      ) : (
+        <section className="space-y-3" data-testid="availability-calendar-error">
+          <h2 className="text-lg font-semibold">空き状況カレンダー</h2>
+          <p className="text-sm text-muted-foreground">
+            空き状況を取得できませんでした。時間をおいて再度お試しください。
+          </p>
+        </section>
+      )}
+
+      {/* 空き状況リスト */}
       <section className="space-y-3">
         <h2 className="text-lg font-semibold">
           空き状況（{now.toLocaleDateString("ja-JP")} 〜 {weekLater.toLocaleDateString("ja-JP")}）
