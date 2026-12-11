@@ -6,23 +6,23 @@ tags:
   - ai-dlc
   - state
   - tracking
-timestamp: 2026-08-29
+timestamp: 2026-11-07
 ---
 
 # AI-DLC State Tracking
 
 > このファイルは AI-DLC エンジン（`.claude/skills/aidlc/SKILL.md`、`/aidlc` スキル）が管理する進捗トラッカー。
 > 上流の `aidlc-docs/aidlc-state.md` に相当（BookFlow 翻案：`Docs/spec/aidlc-state.md`）。
-> エンジン動作中は自動更新される。新規プロジェクト開始前にこのテンプレートをリセットして使う。
+> エンジン動作中は自動更新される。前の作業の記録が残っている状態で `/aidlc` を起動すると、Pre-flight が確認したうえでこのテンプレート（`.claude/skills/aidlc/templates/aidlc-state.md`）に初期化する。
 
 ## Project Information
 
 - **Project Type**: Brownfield
-- **Start Date**: 2026-12-09T08:10:58Z
-- **Current Stage**: OPERATIONS
-- **Target Branch**: feature/CHS-WATANABE-YOSHIO/23-resource-list-filter-aidlc
-- **Target Enhancement Sheet**: docs-next/docs/spec/enhancements/beginner/resource-list-filter.md
+- **Start Date**: 2026-12-11T02:09:40Z
+- **Current Stage**: Operations（PR 作成と CI）
 - **Workspace Root**: /workspace
+- **Target Branch**: feature/CHS-WATANABE-YOSHIO/29-csv-export
+- **Target Enhancement Sheet**: docs-next/docs/spec/enhancements/intermediate/csv-export.md
 
 ## Code Location Rules
 
@@ -36,7 +36,7 @@ timestamp: 2026-08-29
 |---|---|---|
 | Security Baseline | No | Requirements Analysis |
 | Resiliency Baseline | No | Requirements Analysis |
-| Property-Based Testing | No | Requirements Analysis |
+| Property-Based Testing | Partial（PBT-02, 03, 07, 08, 09 のみ必須。jqwik を使う） | Requirements Analysis |
 
 ## Stage Progress
 
@@ -52,20 +52,25 @@ timestamp: 2026-08-29
 
 ### CONSTRUCTION PHASE
 
-- [ ] Functional Design（条件付き、ユニット別）— SKIP
-- [ ] NFR Requirements（条件付き、ユニット別）— SKIP
+- [x] Functional Design（条件付き、ユニット別）— EXECUTE
+- [x] NFR Requirements（条件付き、ユニット別）— EXECUTE（軽量）
 - [ ] NFR Design（条件付き、ユニット別）— SKIP
 - [ ] Infrastructure Design（条件付き、ユニット別）— SKIP
-- [x] Code Generation（必須、ユニット別）
-- [x] Build and Test（必須）
+- [x] Code Generation（必須、ユニット別）— EXECUTE
+- [x] Build and Test（必須）— EXECUTE
 
 ### OPERATIONS PHASE
 
-- [x] Operations（プレースホルダー。BookFlow では CI が相当。PR 作成で CI を実行する）
+- [ ] Operations（プレースホルダー。BookFlow では PR と CI の品質ゲート）
 
 ## Current Status
 
-- **Lifecycle Phase**: OPERATIONS
-- **Current Stage**: Operations（CI は PR 作成後に実行）
-- **Next Stage**: なし（PR 作成、CI の確認、セルフレビュー、マージ）
-- **Status**: Complete
+- **Lifecycle Phase**: CONSTRUCTION
+- **Current Stage**: Operations（PR 作成と CI）
+- **Next Stage**: なし（CI 緑・セルフレビュー後にマージ）
+- **Status**: In Progress
+
+## Reverse Engineering Status
+
+- [x] Reverse Engineering - Completed on 2026-12-11T02:09:40Z
+- **Artifacts Location**: Docs/spec/aidlc-docs/inception/reverse-engineering/

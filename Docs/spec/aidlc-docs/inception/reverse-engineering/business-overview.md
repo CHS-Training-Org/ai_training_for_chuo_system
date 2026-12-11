@@ -4,22 +4,26 @@
 
 ```mermaid
 flowchart LR
-    Member["MEMBER"] --> UC02["UC-02 リソース一覧・空き確認"]
-    Approver["APPROVER"] --> UC02
-    Admin["ADMIN"] --> UC02
-    UC02 --> Res[("resources")]
-    UC02 --> Rsv[("reservations")]
+    Member["MEMBER 社員"]
+    Approver["APPROVER 承認者"]
+    Admin["ADMIN 管理者"]
+    BookFlow["BookFlow 予約システム"]
+    Member -->|予約申請・確認| BookFlow
+    Approver -->|承認・却下| BookFlow
+    Admin -->|リソース・ユーザー管理| BookFlow
 ```
 
 ## Business Description
-- **Business Description**: BookFlow は施設・備品の予約システム。本作業の対象は UC-02（リソース一覧・空き確認）のみ。
-- **Business Transactions**: リソース一覧の取得（カテゴリ・空き期間フィルタ、ページネーション）。ADMIN は inactive リソースも閲覧可。
-- **Business Dictionary**: リソース＝予約対象の施設・備品・車両。カテゴリ＝ROOM / EQUIPMENT / VEHICLE。占有ステータス＝PENDING / APPROVED。
+- **Business Description**: 社内の施設・備品（会議室・機材など）を予約・承認・管理する予約システム。
+- **Business Transactions**: UC-01 サインイン / UC-02 リソース一覧・空き確認 / UC-03 予約申請 / UC-04 承認不要の即時確定 / UC-05 承認回覧 / UC-06 承認・却下 / UC-07 自分の予約の確認・編集・キャンセル / UC-08 リソース登録・編集。
+- **Business Dictionary**: 予約（Reservation）、リソース（Resource）、承認ステップ（ApprovalStep）、ステータス（DRAFT / PENDING / APPROVED / REJECTED / CANCELLED）。
 
 ## Component Level Business Descriptions
-### frontend `/resources`
-- **Purpose**: リソースを探して詳細・予約へ進む入口
-- **Responsibilities**: フィルタ入力を URL パラメータ化し、サーバーコンポーネントが一覧を描画
-### backend `GET /api/resources`
-- **Purpose**: フィルタ済みリソースのページを返す
-- **Responsibilities**: ロール別の可視範囲制御、カテゴリ絞り込み、期間の空き判定
+### backend
+- **Purpose**: 予約・承認・リソース・ユーザーの業務ロジックと REST API を提供する。
+- **Responsibilities**: 認可（JWT・ロール）、予約の重複検証、承認ワークフロー。
+### frontend
+- **Purpose**: 画面と BFF（Server Actions）を提供する。
+- **Responsibilities**: 画面表示、ロール別ナビ、サーバー側での JWT 付与と BE 呼び出し。
+### docs-next
+- **Purpose**: 仕様（真実の源）・学習ドキュメントを提供する。

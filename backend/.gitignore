@@ -35,3 +35,6 @@ out/
 
 ### VS Code ###
 .vscode/
+
+### jqwik（PBT の失敗再生用データベース）###
+.jqwik-database

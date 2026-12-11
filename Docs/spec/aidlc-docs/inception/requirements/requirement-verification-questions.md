@@ -1,16 +1,16 @@
-# 要件確認の質問（リソース一覧のキーワード検索）
+# 要件確認質問（csv-export）
 
-対象シート: `docs-next/docs/spec/enhancements/beginner/resource-list-filter.md`（RES-01 から RES-04）
-
-シートで決まっていない点を確認します。各質問の `[Answer]:` の後に選択肢の記号（A、B など）を書いてください。「どちらでもよい」と答える場合は、AI の推奨（各質問の最初の選択肢）で進めてよいかを書いてください。
+対象シート: `docs-next/docs/spec/enhancements/intermediate/csv-export.md`
+各質問の `[Answer]:` の後ろに、選択肢の記号（A, B, ...）を書いてください。「Other」を選ぶ場合は、記号 X のあとに内容を書いてください。
+「おすすめ」は私の提案です。理由も添えてあります。
 
 ## Question 1
 
-キーワードの前後の空白は、どう扱いますか。
+シートの背景は「予約一覧・利用実績」ですが、要件（RPT-01〜05）と API は予約一覧の CSV だけです。今回の出力対象はどうしますか？
 
-A) 前後の空白を除去して検索する。除去後に空文字なら、キーワード条件なしとして扱う（推奨）
+A) 予約一覧のみ（`GET /api/reports/reservations/csv`）。利用実績の集計は別課題 usage-statistics に任せる（おすすめ。要件と受入条件がすべて予約一覧だけで書かれているため）
 
-B) 入力どおりに検索する（空白も検索対象に含める）
+B) 予約一覧に加えて、利用実績の CSV も今回作る
 
 X) Other (please describe after [Answer]: tag below)
 
@@ -18,13 +18,13 @@ X) Other (please describe after [Answer]: tag below)
 
 ## Question 2
 
-キーワードに空白区切りで複数の語が入ったときは、どう扱いますか。
+`from` / `to`（出力対象期間）は、予約のどの日時に対する条件にしますか？
 
-A) 空白を含む文字列全体を 1 つの部分一致パターンとして扱う（推奨。シートの「部分一致」にそのまま対応する）
+A) 予約の開始日時（`startAt`）が `from` 以上 `to` 以下
 
-B) 空白で分割し、すべての語を含むリソースに絞り込む（AND 検索）
+B) 予約の時間帯が期間と少しでも重なるもの（`startAt <= to` かつ `endAt >= from`）
 
-C) 空白で分割し、いずれかの語を含むリソースに絞り込む（OR 検索）
+C) 申請日時（`createdAt`）が期間内
 
 X) Other (please describe after [Answer]: tag below)
 
@@ -32,11 +32,11 @@ X) Other (please describe after [Answer]: tag below)
 
 ## Question 3
 
-キーワードに LIKE のワイルドカード文字（`%` と `_`）が含まれていたときは、どう扱いますか。
+`from` / `to` の形式と、`to` の扱いはどうしますか？
 
-A) リテラル文字として扱う（エスケープする）。`%` を入力したら、名前か説明に `%` を含むものだけが残る（推奨）
+A) 日付（`yyyy-MM-dd`）。`to` はその日の終わりまで含める（`from` は 0:00 から、`to` は翌日 0:00 の手前まで）。どちらも省略可（おすすめ。管理者が日付で指定するため）
 
-B) エスケープせず、ワイルドカードとして働くままにする
+B) 日時（ISO 8601、`api-spec.md` の日時フォーマットに合わせる）。`to` はちょうどその時刻まで
 
 X) Other (please describe after [Answer]: tag below)
 
@@ -44,13 +44,13 @@ X) Other (please describe after [Answer]: tag below)
 
 ## Question 4
 
-キーワードの最大文字数を制限しますか。
+`status` を省略したとき、DRAFT（下書き）の予約は CSV に含めますか？
 
-A) 100 文字を上限とし、超えたら 400 `VALIDATION_ERROR` を返す。フォームにも `maxLength` を付ける（推奨）
+A) 含めない。DRAFT 以外（PENDING / APPROVED / REJECTED / CANCELLED）を出力する（おすすめ。下書きは申請前のため、帳票の対象外とみなせる）
 
-B) 制限しない
+B) 含める。全ステータスを出力する
 
-C) 上限は設けるが、100 文字以外にする（数値を [Answer]: の後に書く）
+C) `status` を指定したときだけ DRAFT も指定できる（省略時は DRAFT を除く）
 
 X) Other (please describe after [Answer]: tag below)
 
@@ -58,11 +58,11 @@ X) Other (please describe after [Answer]: tag below)
 
 ## Question 5
 
-`description` が NULL のリソースの扱いはどうしますか。
+`status` は複数指定できますか？（既存の `GET /api/reservations` は `?status=A&status=B` の繰り返し指定）
 
-A) 名前だけで判定する。名前が一致すれば、説明が NULL でも結果に含める（推奨）
+A) 既存に合わせて複数指定できる（おすすめ。API の一貫性）
 
-B) 説明が NULL のリソースは、キーワード指定時には除外する
+B) 1 つだけ指定できる
 
 X) Other (please describe after [Answer]: tag below)
 
@@ -70,13 +70,11 @@ X) Other (please describe after [Answer]: tag below)
 
 ## Question 6
 
-バックエンドの検索実装は、どの方式にしますか。現状は category と管理者かどうかの組み合わせで 4 つの派生クエリに分かれており、`keyword` を足すと 8 通りになります。
+CSV の「承認状態」列と、日時の書き方はどうしますか？
 
-A) JPA の `Specification` で条件を組み立てる。分岐が増えず、シートの AI 活用ポイントにも沿う（推奨）
+A) 承認状態は日本語ラベル（例: 承認待ち・承認済み。フロントの `labels.ts` と同じ表記）、日時は `yyyy-MM-dd HH:mm`（Excel で読みやすい。おすすめ）
 
-B) `@Query` でカスタム JPQL を書く（`keyword` の有無で NULL 判定を入れる）
-
-C) 既存の派生クエリのまま `keyword` 付きのメソッドを増やす（8 通り）
+B) 承認状態は enum の値のまま（`PENDING` 等）、日時は ISO 8601。機械処理向け
 
 X) Other (please describe after [Answer]: tag below)
 
@@ -84,11 +82,11 @@ X) Other (please describe after [Answer]: tag below)
 
 ## Question 7
 
-`from` と `to`（空き確認期間）を指定したときの経路は、全候補を取得してから Java 側で重複判定し、手動でページネーションしています。`keyword` はこの経路にどう組み込みますか。
+CSV の行の並び順は？
 
-A) 候補を取得する時点（DB 側）で `keyword` と category で絞り、その後の重複判定とページネーションは既存のまま使う（推奨）
+A) 開始日時の昇順、同じなら予約 ID の昇順（おすすめ。毎回同じ順になる）
 
-B) 重複判定のあと、Java 側で `keyword` を絞り込む
+B) 開始日時の降順
 
 X) Other (please describe after [Answer]: tag below)
 
@@ -96,11 +94,11 @@ X) Other (please describe after [Answer]: tag below)
 
 ## Question 8
 
-フロントエンドで「絞り込む」を押したときの挙動は、どうしますか。
+バックエンドの返し方はどうしますか？（シートの AI 活用ポイントにある実装選択）
 
-A) `keyword` を URL パラメータに付け、ページ番号は 1 ページ目に戻す。空のときは `keyword` パラメータ自体を付けない（推奨）
+A) `StreamingResponseBody` で逐次書き出す。件数が多くてもメモリを使い過ぎない
 
-B) 現在のページ番号を保ったまま `keyword` を付ける
+B) `ResponseEntity<byte[]>` で一括して返す。実装が単純で、テストもしやすい
 
 X) Other (please describe after [Answer]: tag below)
 
@@ -108,11 +106,11 @@ X) Other (please describe after [Answer]: tag below)
 
 ## Question 9
 
-今回の変更で、更新が必要な仕様書の範囲は、どこまでにしますか。
+CSV 生成の方法はどうしますか？
 
-A) シートに書かれた `api-spec.md`（`GET /api/resources` の `keyword`）と `screen-spec.md`（`/resources` のフォーム）に加え、`requirements.md` に該当する要件があれば追記する（推奨）
+A) 手書き（`StringBuilder` 等）。ライブラリを追加しない。カンマ・引用符・改行のエスケープは自前で実装してテストする（おすすめ。列が 7 つで単純なため）
 
-B) シートに書かれた `api-spec.md` と `screen-spec.md` だけにする
+B) `opencsv` を依存に追加する
 
 X) Other (please describe after [Answer]: tag below)
 
@@ -120,17 +118,81 @@ X) Other (please describe after [Answer]: tag below)
 
 ## Question 10
 
-結合テスト（Playwright）は、今回の範囲に含めますか。シートの受入条件にあるのは、バックエンドのユニットテストです。
+「利用目的」などの文字列が `=` `+` `-` `@` で始まると、Excel で数式として実行される恐れがあります（CSV インジェクション）。対策はどうしますか？
 
-A) 含めない。バックエンドのユニットテストと、フロントエンドの Vitest（フォームと Server Action）までにする（推奨）
+A) 先頭がそれらの文字なら、先頭に `'` を付けて無害化する。ユニットテストで確認する（おすすめ）
 
-B) 含める。`/resources` のキーワード検索を E2E でも確認する
+B) 対策しない。管理者向けの社内機能なので不要とする
 
 X) Other (please describe after [Answer]: tag below)
 
 [Answer]: A
 
-## Question: Security Extensions
+## Question 11
+
+フロントエンドの「CSV ダウンロード」ボタンは、どこに置きますか？
+
+現在の管理者向けページは `/admin/resources` と `/admin/users` だけで、予約の管理者ページはありません。
+
+A) 新しい管理者ページ `/admin/reports` を作り、期間・ステータスの入力欄とボタンを置く。サイドナビの ADMIN メニューに「帳票出力」を追加する（おすすめ。受入条件の「絞り込んで出力」を置く場所が確保できる）
+
+B) 既存の `/admin/resources` に置く（シートの「`/admin/resources` または管理者向けページ」の前者）
+
+C) マイ予約 `/reservations` に ADMIN だけに見えるボタンとして置く
+
+X) Other (please describe after [Answer]: tag below)
+
+[Answer]: A
+
+## Question 12
+
+ブラウザへのダウンロードの経路はどうしますか？（`api-client.ts` は JSON 専用で、CSV はそのまま通せません）
+
+A) Next.js の Route Handler（例: `/api/reports/reservations/csv`）を BFF として作り、サーバー側で JWT を付けて BE を呼び、CSV をそのまま返す。ボタンは `<a href>`（絞り込みはクエリ文字列）でダウンロードする（おすすめ。大きなファイルでもブラウザが直接保存できる）
+
+B) Server Action で CSV 文字列を受け取り、クライアントで Blob にしてダウンロードする
+
+X) Other (please describe after [Answer]: tag below)
+
+[Answer]: A
+
+## Question 13
+
+ダウンロードするファイル名は？
+
+A) `reservations_yyyyMMdd.csv`（出力日。例: `reservations_20261211.csv`）。`Content-Disposition` で指定する（おすすめ）
+
+B) `reservations.csv` 固定
+
+X) Other (please describe after [Answer]: tag below)
+
+[Answer]: A
+
+## Question 14
+
+対象期間の指定が不正なとき（`from` が `to` より後、日付の形式が不正）の扱いは？
+
+A) 400（バリデーションエラー）を既存の共通エラー形式 `{code, message}` で返す（おすすめ）
+
+B) 空の CSV（ヘッダ行のみ）を返す
+
+X) Other (please describe after [Answer]: tag below)
+
+[Answer]: A
+
+## Question 15
+
+絞り込みの結果が 0 件のときの CSV は？
+
+A) ヘッダ行のみの CSV を返す（200）（おすすめ。Excel で開いても列名が分かる）
+
+B) 404 を返す
+
+X) Other (please describe after [Answer]: tag below)
+
+[Answer]: A
+
+## Question 16: Security Extensions
 
 Should security extension rules be enforced for this project?
 
@@ -142,30 +204,32 @@ X) Other (please describe after [Answer]: tag below)
 
 [Answer]: B
 
-## Question: Resiliency Extensions
+## Question 17: Resiliency Extensions
 
 Should the resiliency baseline be applied to this project?
 
-これは設計時の方向づけとなるベストプラクティスの適用です。本番稼働の認証や、可用性・RTO・RPO の保証ではありません。
+**What this extension is.** Enabling it applies a set of **directional, design-time best practices** for building resilient systems, derived from the **AWS Well-Architected Framework (Reliability Pillar)**. It covers fault tolerance, high availability, observability, and recoverability.
+
+**What this extension is NOT.** It does **not** make your workload production-ready, nor certify any availability, RTO, or RPO target.
 
 A) Yes — apply the resiliency baseline as directional best practices and design-time guidance
 
-B) No — skip the resiliency baseline (suitable for PoCs, prototypes, and experimental projects where rapid iteration matters more than reliability)
+B) No — skip the resiliency baseline (suitable for PoCs, prototypes, and experimental projects)
 
 X) Other (please describe after [Answer]: tag below)
 
 [Answer]: B
 
-## Question: Property-Based Testing Extension
+## Question 18: Property-Based Testing Extension
 
 Should property-based testing (PBT) rules be enforced for this project?
 
 A) Yes — enforce all PBT rules as blocking constraints
 
-B) Partial — enforce PBT rules only for pure functions and serialization round-trips
+B) Partial — enforce PBT rules only for pure functions and serialization round-trips（CSV のエスケープ処理はこれにあたる）
 
-C) No — skip all PBT rules (suitable for simple CRUD applications, UI-only projects, or thin integration layers with no significant business logic)
+C) No — skip all PBT rules (suitable for simple CRUD applications, UI-only projects, or thin integration layers)
 
 X) Other (please describe after [Answer]: tag below)
 
-[Answer]: C
+[Answer]: B

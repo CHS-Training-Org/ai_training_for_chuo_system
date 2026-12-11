@@ -1,44 +1,29 @@
-# Execution Plan: リソース一覧のキーワード検索
+# Execution Plan（csv-export）
 
 ## Detailed Analysis Summary
 
-### Transformation Scope
-- **Transformation Type**: Single component（既存のリソース一覧機能の拡張。バックエンドとフロントエンドの縦切り 1 本）
-- **Primary Changes**: `GET /api/resources` への `keyword` 追加と、`/resources` のフィルタフォームへのキーワード入力欄の追加
-- **Related Components**: `ResourceController`、`ResourceService`、`ResourceRepository`、`ResourceFilterForm.tsx`、`page.tsx`、`resources.ts`（Server Action）、MSW ハンドラ
+### Transformation Scope (Brownfield Only)
+- **Transformation Type**: Single feature across 2 components（backend と frontend の縦切り 1 本）
+- **Primary Changes**: BE に帳票 API（Controller・Service・CSV 整形・Repository クエリ）を新設。FE に `/admin/reports` と BFF の Route Handler を新設
+- **Related Components**: `docs-next/docs/spec/`（api-spec / screen-spec / requirements）、`backend/build.gradle.kts`（jqwik）、`nav-items.ts`
 
 ### Change Impact Assessment
-- **User-facing changes**: Yes。リソース一覧にキーワード入力欄が加わる
-- **Structural changes**: No。4 レイヤーの境界は変えない
-- **Data model changes**: No。DB スキーマとマイグレーションは変更しない
-- **API changes**: Yes。`GET /api/resources` に任意のクエリパラメータ `keyword` を追加する（後方互換。未指定時は既存どおり）
-- **NFR impact**: No。拡張（Security、Resiliency、PBT）は適用しない。`keyword` はバインドパラメータで渡す
+- **User-facing changes**: Yes - 管理者向けの新ページ `/admin/reports` とサイドナビ項目
+- **Structural changes**: No - 既存の 4 レイヤーと BFF 構成の中に収まる
+- **Data model changes**: No - DB スキーマ変更なし（Flyway 追加なし）
+- **API changes**: Yes - `GET /api/reports/reservations/csv` を追加（既存 API は変更なし）
+- **NFR impact**: Yes - ストリーミング出力、LAZY 関連のトランザクション、CSV インジェクション対策
 
 ### Component Relationships
-- **Primary Component**: `ResourceService`（一覧の絞り込み）
-- **Supporting Components**: `ResourceRepository`（`Specification` の実行）、`ResourceController`（`keyword` の受け取りと上限の検証）
-- **Dependent Components**: `ResourceFilterForm.tsx`、`page.tsx`、`listResourcesAction`（`keyword` の受け渡し）
-- **Shared Components**: `GET /api/resources` の仕様（`api-spec.md`）、`/resources` の画面仕様（`screen-spec.md`）
-
-| コンポーネント | Change Type | Change Reason | Priority |
-|---|---|---|---|
-| `ResourceRepository` / `Specification` | Major | 検索条件の組み立て方式を派生クエリから変える | Critical |
-| `ResourceService` | Major | 4 分岐を `Specification` に置き換え、`from`/`to` の経路にも `keyword` を渡す | Critical |
-| `ResourceController` | Minor | `keyword` の受け取りと 100 文字の検証 | Important |
-| `ResourceFilterForm.tsx` | Minor | キーワード入力欄の追加 | Important |
-| `page.tsx`、`resources.ts` | Minor | `keyword` の受け渡し | Important |
-| MSW ハンドラ、既存テスト | Minor | `keyword` に対応するテストの追加 | Important |
+- **Primary Component**: backend（presentation / application / domain）
+- **Supporting Components**: frontend（Route Handler・ページ・ナビ）、docs-next（spec）
+- **Dependent Components**: frontend は backend の新エンドポイントに依存する
+- **Change Type / Priority**: backend = Major / Critical、frontend = Major / Critical、spec = Minor / Critical（Spec-first）、build.gradle.kts = Minor / Important
 
 ### Risk Assessment
-- **Risk Level**: Low
-- **Rollback Complexity**: Easy（DB 変更なし。`keyword` 未指定時の挙動は不変）
-- **Testing Complexity**: Moderate（`ResourceService` の分岐を `Specification` へ置き換えるため、既存の category、管理者、`from`/`to` の組み合わせを回帰テストで守る必要がある）
-
-## Module Update Strategy
-- **Update Approach**: Sequential（縦切り 1 本として、仕様、バックエンド、フロントエンドの順に進める）
-- **Critical Path**: `ResourceService` の `Specification` 化。フロントエンドはバックエンドの `keyword` に依存する
-- **Coordination Points**: `GET /api/resources` の `keyword`（名前、上限、空白の扱いを、仕様書と実装で一致させる）
-- **Testing Checkpoints**: バックエンド実装後にバックエンドのテスト、フロントエンド実装後に Vitest とビルド
+- **Risk Level**: Low（新規追加が中心。既存の挙動は変えない）
+- **Rollback Complexity**: Easy（追加のみ。revert で戻せる）
+- **Testing Complexity**: Moderate（ストリーミング、BOM・エスケープ、PBT、BFF 中継）
 
 ## Workflow Visualization
 
@@ -57,11 +42,12 @@ flowchart TD
     end
 
     subgraph CONSTRUCTION["CONSTRUCTION PHASE"]
-        FD["Functional Design<br/><b>SKIP</b>"]
-        NFRA["NFR Requirements<br/><b>SKIP</b>"]
+        FD["Functional Design<br/><b>EXECUTE</b>"]
+        NFRA["NFR Requirements<br/><b>EXECUTE</b>"]
         NFRD["NFR Design<br/><b>SKIP</b>"]
         ID["Infrastructure Design<br/><b>SKIP</b>"]
-        CG["Code Generation<br/>(Planning + Generation)<br/><b>EXECUTE</b>"]
+        SPEC["update-spec<br/><b>EXECUTE</b>"]
+        CG["Code Generation<br/><b>EXECUTE</b>"]
         BT["Build and Test<br/><b>EXECUTE</b>"]
     end
 
@@ -73,9 +59,13 @@ flowchart TD
     WD --> RE
     RE --> RA
     RA --> WP
-    WP --> CG
+    WP --> FD
+    FD --> NFRA
+    NFRA --> SPEC
+    SPEC --> CG
     CG --> BT
-    BT --> End(["Complete"])
+    BT --> OPS
+    OPS --> End(["Complete"])
 
     style WD fill:#4CAF50,stroke:#1B5E20,stroke-width:3px,color:#fff
     style RE fill:#4CAF50,stroke:#1B5E20,stroke-width:3px,color:#fff
@@ -86,19 +76,22 @@ flowchart TD
     style US fill:#BDBDBD,stroke:#424242,stroke-width:2px,stroke-dasharray: 5 5,color:#000
     style AD fill:#BDBDBD,stroke:#424242,stroke-width:2px,stroke-dasharray: 5 5,color:#000
     style UG fill:#BDBDBD,stroke:#424242,stroke-width:2px,stroke-dasharray: 5 5,color:#000
-    style FD fill:#BDBDBD,stroke:#424242,stroke-width:2px,stroke-dasharray: 5 5,color:#000
-    style NFRA fill:#BDBDBD,stroke:#424242,stroke-width:2px,stroke-dasharray: 5 5,color:#000
     style NFRD fill:#BDBDBD,stroke:#424242,stroke-width:2px,stroke-dasharray: 5 5,color:#000
     style ID fill:#BDBDBD,stroke:#424242,stroke-width:2px,stroke-dasharray: 5 5,color:#000
-    style OPS fill:#FFF59D,stroke:#F9A825,stroke-width:2px,color:#000
+    style FD fill:#FFA726,stroke:#E65100,stroke-width:3px,stroke-dasharray: 5 5,color:#000
+    style NFRA fill:#FFA726,stroke:#E65100,stroke-width:3px,stroke-dasharray: 5 5,color:#000
+    style SPEC fill:#FFA726,stroke:#E65100,stroke-width:3px,stroke-dasharray: 5 5,color:#000
+    style OPS fill:#BDBDBD,stroke:#424242,stroke-width:2px,stroke-dasharray: 5 5,color:#000
     style Start fill:#CE93D8,stroke:#6A1B9A,stroke-width:3px,color:#000
     style End fill:#CE93D8,stroke:#6A1B9A,stroke-width:3px,color:#000
-    style INCEPTION fill:#BBDEFB,stroke:#1565C0,stroke-width:2px,color:#000
-    style CONSTRUCTION fill:#C8E6C9,stroke:#2E7D32,stroke-width:2px,color:#000
-    style OPERATIONS fill:#FFF9C4,stroke:#F9A825,stroke-width:2px,color:#000
+    style INCEPTION fill:#BBDEFB,stroke:#1565C0,stroke-width:3px,color:#000
+    style CONSTRUCTION fill:#C8E6C9,stroke:#2E7D32,stroke-width:3px,color:#000
+    style OPERATIONS fill:#FFF59D,stroke:#F57F17,stroke-width:3px,color:#000
 
     linkStyle default stroke:#333,stroke-width:2px
 ```
+
+`update-spec` は AI-DLC のステージではなく、BookFlow の Spec-first の手順（`/update-spec`）。Code Generation より前に行う。
 
 ## Phases to Execute
 
@@ -106,43 +99,45 @@ flowchart TD
 - [x] Workspace Detection (COMPLETED)
 - [x] Reverse Engineering (COMPLETED)
 - [x] Requirements Analysis (COMPLETED)
-- [x] User Stories (SKIPPED)
-  - **Rationale**: ペルソナは既存のロール（一般ユーザーと管理者）のままで、新しい利用者像は増えない。受入条件はシートに書かれている
+- [x] User Stories (SKIP)
+  - **Rationale**: 利用者は ADMIN の 1 ロールだけ。要件定義書に受入条件があり、ストーリーで増える情報がない
 - [x] Workflow Planning (IN PROGRESS)
 - [ ] Application Design - SKIP
-  - **Rationale**: 新しいコンポーネントやサービスは作らない。`Specification` は既存の `ResourceRepository` と `ResourceService` の境界の内側に置く実装上の選択で、方式は要件（Q6）で決まっている
+  - **Rationale**: 新規クラスは少数（Controller・Service・CSV 整形・Route Handler）で、既存の 4 レイヤーにそのまま収まる。メソッドの形は Functional Design で定める
 - [ ] Units Generation - SKIP
-  - **Rationale**: バックエンドとフロントエンドをまたぐ縦切り 1 本で、分解して並行に進める単位がない
+  - **Rationale**: 縦切り 1 ユニット（`csv-export`）にまとめる。分割する利点がない
 
-### CONSTRUCTION PHASE
-- [ ] Functional Design - SKIP
-  - **Rationale**: データモデルの変更がない。業務ルール（空白の除去、全体を 1 パターン、エスケープ、100 文字、NULL の扱い）は `requirements.md` の FR-03 から FR-07 で確定している
-- [ ] NFR Requirements - SKIP
-  - **Rationale**: 新しい NFR はない。拡張（Security、Resiliency、PBT）は No。バインドパラメータの使用は NFR-03 で要件に入っている
+### CONSTRUCTION PHASE（ユニット: csv-export）
+- [ ] Functional Design - EXECUTE
+  - **Rationale**: 期間の半開区間、CSV のエスケープとインジェクション対策、ストリーミングとトランザクション（NFR-02）の設計を決める。PBT の対象となる性質もここで洗い出す（PBT-01）
+- [ ] NFR Requirements - EXECUTE（軽量）
+  - **Rationale**: PBT-09（jqwik の選定と `build.gradle.kts` への追加）と、ストリーミングの非機能の目標を記録する
 - [ ] NFR Design - SKIP
-  - **Rationale**: NFR Requirements を実行しないため
+  - **Rationale**: ストリーミングとトランザクションのパターンは Functional Design で扱う。独立した論理コンポーネントは増えない
 - [ ] Infrastructure Design - SKIP
-  - **Rationale**: インフラの変更がない
+  - **Rationale**: インフラの変更なし（DB・Docker・クラウド資源の追加なし）
+- [ ] update-spec（Spec-first） - EXECUTE
+  - **Rationale**: `api-spec.md`・`screen-spec.md`・`requirements.md`（UC-09）を実装より先に更新する
 - [ ] Code Generation - EXECUTE (ALWAYS)
-  - **Rationale**: 実装が必要。着手の前に、`/update-spec` で `api-spec.md`、`screen-spec.md`、必要なら `requirements.md` を更新する（Spec-first）
+  - **Rationale**: BE・FE・テスト（PBT を含む）の実装
 - [ ] Build and Test - EXECUTE (ALWAYS)
-  - **Rationale**: バックエンドの `./gradlew test`、`spotlessApply`、`checkstyleMain`、フロントエンドの `pnpm test`、`pnpm lint`、`pnpm format:check` で検証する
+  - **Rationale**: `./gradlew test` / `spotlessApply` / `checkstyleMain`、`pnpm test` / `lint` / `format:check`
 
 ### OPERATIONS PHASE
 - [ ] Operations - PLACEHOLDER
-  - **Rationale**: BookFlow では CI（`CI Frontend`、`CI Backend`）が相当する
+  - **Rationale**: BookFlow では PR 作成後の CI（CI Frontend / CI Backend）が相当
 
-## Code Generation での実施順（案）
-1. `/update-spec` で仕様書を更新する（`api-spec.md` の `keyword`、`screen-spec.md` のフォーム、必要なら `requirements.md`）
-2. バックエンド：`Specification` の追加、`ResourceService` の分岐の置き換え、`ResourceController` の `keyword` と 100 文字の検証、ユニットテストの追加（空白、大文字小文字、`%` と `_`、NULL の `description`、`from`/`to` との AND、既存テストの維持）
-3. フロントエンド：`ResourceFilterForm.tsx`、`page.tsx`、`listResourcesAction`、MSW ハンドラ、Vitest の追加
-4. 検証コマンドの実行
+## Package Change Sequence
+1. docs-next/spec - Spec-first
+2. backend - 新 API（フロントエンドが依存する）
+3. frontend - BFF とページ（BE の API 契約に依存）
 
 ## Estimated Timeline
-- **Total Phases**: 実行 3 ステージ（Workflow Planning、Code Generation、Build and Test）。残りの条件付きステージはスキップ
-- **Estimated Duration**: 2 から 3 時間（シートの推定工数）
+- **Total Phases**: 実行 6 ステージ + update-spec（スキップ 5）
+- **Estimated Duration**: 半日〜1 日（シートの推定どおり）
 
 ## Success Criteria
-- **Primary Goal**: リソース一覧をキーワードで絞り込める
-- **Key Deliverables**: 更新した仕様書、`Specification` による検索、フォームのキーワード入力欄、追加したテスト
-- **Quality Gates**: 既存テストの pass、追加ユニットテストの pass、lint とフォーマットの通過、受入条件 6 項目の充足
+- **Primary Goal**: 管理者が絞り込んだ予約一覧を、Excel で文字化けしない CSV としてダウンロードできる
+- **Key Deliverables**: 帳票 API、`/admin/reports`、BFF Route Handler、CSV 整形クラス、仕様書 3 件、テスト（単体・Controller・PBT・FE）
+- **Quality Gates**: `./gradlew test` / `spotlessApply` / `checkstyleMain`、`pnpm test` / `lint` / `format:check`、PBT のシードのログ出力（PBT-08）
+- **Integration Testing**: FE→BFF→BE の経路を、開発専用ロール別ログインで手動確認する

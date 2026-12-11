@@ -10,7 +10,7 @@ audience: 学習者・運営者
 references:
   - ./requirements.md
   - ./er-diagram.md
-last_updated: '2026-12-10T00:00:00+09:00'
+last_updated: '2026-12-11T00:00:00+09:00'
 ---
 
 # REST API 仕様書
@@ -25,7 +25,7 @@ last_updated: '2026-12-10T00:00:00+09:00'
 | リソース命名 | `/api/<複数形>` の REST 命名規則（例：`/api/resources`・`/api/reservations`） |
 | バージョニング | バージョニングなし（URL パスに `/v1` 等を含めない） |
 | 認証方式 | Bearer JWT（Cognito 発行）。詳細は[§共通 認証方式](#auth-method)を参照 |
-| レスポンス形式 | JSON（`Content-Type: application/json`） |
+| レスポンス形式 | JSON（`Content-Type: application/json`）。ただし[§帳票出力](#get-api-reports-reservations-csv)は CSV（`text/csv`） |
 | 日時フォーマット | ISO 8601 ローカル日時・オフセットなし（詳細は[§共通 日時フォーマット](#datetime-format)） |
 | エラー形式 | 全エラーを共通フォーマット `{ "code", "message" }` で返却（詳細は[§共通 共通エラーレスポンス](#common-error)） |
 
@@ -57,6 +57,7 @@ Authorization: Bearer <Cognito JWT>
 
 - **レスポンス**：小数秒は値が存在する場合のみ出力される（**可変**）。クライアントは小数秒の有無どちらもパースできること（`createdAt` / `updatedAt` 等のサーバー生成日時には小数秒が付くことが多い）。
 - **リクエスト**：`2026-06-02T10:00:00` 形式（秒まで）で送信する。オフセット付き（`...+09:00` / `...Z`）はクエリパラメータ、リクエストボディとも `400 Bad Request`（`code: VALIDATION_ERROR`）となる。
+- **例外**：`GET /api/reports/reservations/csv` の `from` / `to` は、日付のみ（`yyyy-MM-dd`）を受け取る。
 
 ### 共通エラーレスポンス {#common-error}
 エラー発生時は以下の JSON 形式で返却する。
@@ -188,6 +189,12 @@ Spring Data の `Page<T>` をそのまま JSON 化して返却する。
 | GET | `/api/approvals/pending` | 承認待ち一覧 | APPROVER / ADMIN |
 | POST | `/api/approvals/{stepId}/approve` | 承認（`stepId` = `approval_steps.id`） | APPROVER / ADMIN |
 | POST | `/api/approvals/{stepId}/reject` | 却下（`stepId` = `approval_steps.id`） | APPROVER / ADMIN |
+
+### 帳票出力
+
+| メソッド | パス | 概要 | 権限 |
+|--------|------|------|------|
+| GET | `/api/reports/reservations/csv` | 予約一覧の CSV 出力（期間・ステータスで絞り込み可） | ADMIN |
 
 ---
 
@@ -924,3 +931,76 @@ Authorization: Bearer <JWT>
 ### ダッシュボード情報取得シーケンス図
 
 ![ダッシュボード情報取得シーケンス図](/diagrams/spec/api-spec-dashboard.drawio)
+
+---
+
+## §帳票出力
+
+### `GET /api/reports/reservations/csv`（予約一覧の CSV 出力、ADMIN） {#get-api-reports-reservations-csv}
+
+予約一覧を CSV ファイルとして返す。レスポンスは JSON ではなく CSV であり、他のエンドポイントと異なる。
+
+#### リクエスト
+
+```http
+GET /api/reports/reservations/csv?from=2026-12-01&to=2026-12-31&status=APPROVED&status=PENDING
+Authorization: Bearer <JWT>
+```
+
+**権限**：ADMIN のみ。他ロールからのリクエストは `403 Forbidden`（`code: FORBIDDEN`）。
+
+#### クエリパラメータ
+
+| パラメータ | 型 | 必須 | 説明 |
+|------------|-----|------|------|
+| `from` | date（`yyyy-MM-dd`） | ❌ | 出力対象期間の開始日。予約の開始日時（`startAt`）が、この日の 0:00 以上のものを出力する。省略時は下限なし |
+| `to` | date（`yyyy-MM-dd`） | ❌ | 出力対象期間の終了日。予約の開始日時が、この日の終わりまで（翌日 0:00 未満）のものを出力する。省略時は上限なし |
+| `status` | string | ❌ | 承認ステータス（`DRAFT` / `PENDING` / `APPROVED` / `REJECTED` / `CANCELLED`）。複数指定可（例：`?status=PENDING&status=APPROVED`）。省略時は `DRAFT` を除く 4 値。明示した `DRAFT` は出力に含める |
+
+> **注意**：`from` / `to` は、[§共通 日時フォーマット](#datetime-format)の例外として、日付のみ（`yyyy-MM-dd`）を受け取る。時刻やオフセットを付けると `400 Bad Request`（`code: VALIDATION_ERROR`）。
+>
+> ページネーション（`page` / `size`）は受け付けず、条件に合う全件を返す。
+
+#### レスポンス（200 OK）
+
+```http
+HTTP/1.1 200 OK
+Content-Type: text/csv;charset=UTF-8
+Content-Disposition: attachment; filename="reservations_20261211.csv"
+Cache-Control: no-store
+```
+
+本文は UTF-8（BOM 付き。Excel での文字化けを防ぐ）の CSV で、先頭に日本語のヘッダ行を持つ。
+
+```csv
+予約ID,リソース名,申請者名,開始日時,終了日時,目的,承認状態
+550e8400-e29b-41d4-a716-446655440030,第1会議室,山田 太郎,2026-12-02 10:00,2026-12-02 12:00,週次ミーティング,承認済み
+```
+
+| 列 | 内容 |
+|----|------|
+| 予約ID | 予約 ID（UUID） |
+| リソース名 | リソース名 |
+| 申請者名 | 申請者名 |
+| 開始日時 | `yyyy-MM-dd HH:mm`（タイムゾーン変換なし） |
+| 終了日時 | `yyyy-MM-dd HH:mm`（タイムゾーン変換なし） |
+| 目的 | 利用目的 |
+| 承認状態 | `ドラフト` / `承認待ち` / `承認済み` / `却下` / `キャンセル済み` |
+
+**CSV の書式**
+
+- 行区切りは `\r\n`。区切り文字は `,`。
+- `,`・`"`・改行を含む値は `"` で囲み、値の中の `"` は `""` にする（RFC 4180）。
+- 値の先頭が `=`・`+`・`-`・`@` のときは、Excel で数式として実行されることを防ぐため、先頭に `'` を付ける（CSV インジェクション対策）。
+- 行は開始日時の昇順に並べる。開始日時が同じ場合は予約 ID の昇順。
+- 条件に合う予約が 0 件の場合は、ヘッダ行のみの CSV を `200 OK` で返す。
+
+#### エラー
+
+| HTTP | `code` | 条件 |
+|------|--------|------|
+| 400 | `VALIDATION_ERROR` | `from` / `to` が `yyyy-MM-dd` ではない。`from` が `to` より後。`status` が定義外の値 |
+| 401 | `UNAUTHORIZED` | JWT がない、または無効 |
+| 403 | `FORBIDDEN` | ADMIN 以外のロール |
+
+> **注意**：CSV は書き出しながら返す（ストリーミング）。検証エラーと権限エラーは書き出しの前に確定するため、上表のとおり返る。書き出しの途中でサーバー側に障害が起きた場合は、すでに `200` を返しているためステータスを変えられず、接続を異常終了させる。クライアントはダウンロードの失敗として扱う。
