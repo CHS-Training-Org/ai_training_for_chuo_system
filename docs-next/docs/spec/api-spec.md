@@ -271,10 +271,13 @@ Authorization: Bearer <JWT>
 | `category` | string | ❌ | `ROOM` / `EQUIPMENT` / `VEHICLE` でフィルタ |
 | `from` | TIMESTAMP | ❌ | 空き確認の開始日時（`to` と同時指定必須） |
 | `to` | TIMESTAMP | ❌ | 空き確認の終了日時（`from` と同時指定必須） |
+| `keyword` | string | ❌ | キーワード検索。リソース名（`name`）または説明（`description`）への部分一致。大文字小文字を区別しない |
 | `page` | integer | ❌ | ページ番号（デフォルト 0） |
 | `size` | integer | ❌ | 1 ページあたりの件数（デフォルト 20） |
 
 > `from` / `to` を指定した場合、当該時間帯に `status IN ('PENDING', 'APPROVED')` の予約が存在しないリソースのみを返す（占有中のリソースは結果から除外される）。片方のみ指定した場合は `400 Bad Request`（`code: VALIDATION_ERROR`）。ADMIN は `is_active = false` のリソースも含む。
+
+> **キーワード検索**：`keyword` は前後の空白を除去して比較し、空文字（空白のみを含む）は未指定として扱う。`%` と `_` は文字としてそのまま比較する。`description` が `NULL` のリソースは、`name` が一致する場合のみ返す。`category`、`from` / `to` とは AND 条件で組み合わせ、`keyword` 未指定時の結果は従来と変わらない。
 
 #### レスポンス（200 OK）
 

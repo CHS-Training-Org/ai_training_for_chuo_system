@@ -16,6 +16,8 @@ import type { CreateResourceInput, UpdateResourceInput } from "@/lib/schemas/res
 // ---------------------------------------------------------------------------
 
 interface ListResourcesParams {
+  /** 名称・説明への部分一致キーワード（大文字小文字を区別しない） */
+  keyword?: string;
   category?: string;
   from?: string;
   to?: string;
@@ -32,10 +34,13 @@ interface ListResourcesParams {
  *
  * ADMIN は is_active=false のリソースも含む（BE 側でロール判定）。
  * from/to を指定した場合は当該時間帯に占有予約のあるリソースを除外した結果を返す。
+ * keyword（名称・説明への部分一致）はカテゴリ・from/to と AND 条件で組み合わせる。空値は送らない。
  */
 export async function listResourcesAction(params?: ListResourcesParams) {
   const client = createApiClient(getAccessToken);
   const queryParams: Record<string, string> = {};
+  const keyword = params?.keyword?.trim();
+  if (keyword) queryParams.keyword = keyword;
   if (params?.category) queryParams.category = params.category;
   if (params?.from) queryParams.from = params.from;
   if (params?.to) queryParams.to = params.to;
