@@ -44,6 +44,8 @@ dependencies {
     testImplementation("org.springframework.security:spring-security-test")
     // ADR-018: H2 インメモリ DB（テスト専用）
     testRuntimeOnly("com.h2database:h2")
+    // PBT（Property-Based Testing）: CSV 整形の性質テスト用（AI-DLC PBT-09）
+    testImplementation("net.jqwik:jqwik:1.10.2")
     testCompileOnly("org.projectlombok:lombok:1.18.38")
     testRuntimeOnly("org.junit.platform:junit-platform-launcher")
     testAnnotationProcessor(platform(SpringBootPlugin.BOM_COORDINATES))

@@ -1,10 +1,12 @@
 package com.example.bookflow.domain;
 
+import java.time.LocalDateTime;
 import java.util.Collection;
 import java.util.List;
 import java.util.UUID;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Slice;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
@@ -108,4 +110,30 @@ public interface ReservationRepository extends JpaRepository<Reservation, UUID> 
       countQuery = "SELECT count(r) FROM Reservation r WHERE r.status IN :statuses")
   Page<Reservation> findByStatusInFetch(
       @Param("statuses") Collection<ReservationStatus> statuses, Pageable pageable);
+
+  // ---------------------------------------------------------------------------
+  // 帳票出力（CSV）
+  // ---------------------------------------------------------------------------
+
+  /**
+   * CSV 帳票用に、条件に合う予約を開始日時の昇順（同じなら ID の昇順）で 1 ページぶん返す。
+   *
+   * <p>{@code resource}・{@code requester} は {@code JOIN FETCH}（多対一のみ）のため、ページングは DB 側で行われる。 件数の
+   * {@code count} クエリは発行しない（{@link Slice}）。期間は半開区間 {@code [fromAt, toBefore)}。
+   *
+   * @param fromAt 開始日時の下限（含む）
+   * @param toBefore 開始日時の上限（含まない）
+   * @param statuses 対象ステータス（空でないこと）
+   * @param pageable ページ指定（ソートはクエリで固定するため指定しない）
+   * @return 予約のスライス
+   */
+  @Query(
+      "SELECT r FROM Reservation r JOIN FETCH r.resource JOIN FETCH r.requester"
+          + " WHERE r.startAt >= :fromAt AND r.startAt < :toBefore AND r.status IN :statuses"
+          + " ORDER BY r.startAt ASC, r.id ASC")
+  Slice<Reservation> findForReport(
+      @Param("fromAt") LocalDateTime fromAt,
+      @Param("toBefore") LocalDateTime toBefore,
+      @Param("statuses") Collection<ReservationStatus> statuses,
+      Pageable pageable);
 }
