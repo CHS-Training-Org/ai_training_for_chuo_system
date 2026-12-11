@@ -5,7 +5,11 @@
 import { describe, it, expect, vi } from "vitest";
 import { http, HttpResponse } from "msw";
 import { server } from "../../msw/server";
-import { MOCK_RESOURCE_RESPONSE, MOCK_AVAILABILITY_SLOTS } from "../../msw/handlers";
+import {
+  MOCK_RESOURCE_RESPONSE,
+  MOCK_RESOURCE_LIST_RESPONSE,
+  MOCK_AVAILABILITY_SLOTS,
+} from "../../msw/handlers";
 
 // Next.js サーバー専用モジュールをモック
 vi.mock("next/navigation", () => ({
@@ -50,6 +54,47 @@ describe("listResourcesAction", () => {
     // MSW がクエリパラメータを受け取っても同じレスポンスを返す（パラメータ検証はBE側）
     const result = await listResourcesAction({ category: "ROOM" });
     expect(result.content).toHaveLength(1);
+  });
+
+  /** 一覧 API へのリクエスト URL を捕捉して返すヘルパー。 */
+  async function captureListRequestUrl(params?: Parameters<typeof listResourcesAction>[0]) {
+    let requestedUrl: URL | undefined;
+    server.use(
+      http.get("/api/backend/resources", ({ request }) => {
+        requestedUrl = new URL(request.url);
+        return HttpResponse.json(MOCK_RESOURCE_LIST_RESPONSE);
+      }),
+    );
+    await listResourcesAction(params);
+    return requestedUrl;
+  }
+
+  it("正常時: keyword をクエリパラメータとして BE に渡す", async () => {
+    const url = await captureListRequestUrl({ keyword: "会議室" });
+    expect(url?.searchParams.get("keyword")).toBe("会議室");
+  });
+
+  it("正常時: keyword をカテゴリ・期間と同時に渡せる", async () => {
+    const url = await captureListRequestUrl({
+      keyword: "projector",
+      category: "EQUIPMENT",
+      from: "2025-06-02T09:00",
+      to: "2025-06-02T11:00",
+    });
+    expect(url?.searchParams.get("keyword")).toBe("projector");
+    expect(url?.searchParams.get("category")).toBe("EQUIPMENT");
+    expect(url?.searchParams.get("from")).toBe("2025-06-02T09:00");
+    expect(url?.searchParams.get("to")).toBe("2025-06-02T11:00");
+  });
+
+  it("keyword が未指定のときはクエリに付けない", async () => {
+    const url = await captureListRequestUrl();
+    expect(url?.searchParams.has("keyword")).toBe(false);
+  });
+
+  it("keyword が空文字のときはクエリに付けない", async () => {
+    const url = await captureListRequestUrl({ keyword: "" });
+    expect(url?.searchParams.has("keyword")).toBe(false);
   });
 
   it("401 時: ApiClientError をスローする", async () => {
