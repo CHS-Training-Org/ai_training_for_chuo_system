@@ -2,6 +2,9 @@ package com.example.bookflow.application;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import ch.qos.logback.classic.Logger;
+import ch.qos.logback.classic.spi.ILoggingEvent;
+import ch.qos.logback.core.read.ListAppender;
 import com.example.bookflow.domain.ReservationStatus;
 import com.example.bookflow.support.RfcCsvParser;
 import java.io.ByteArrayOutputStream;
@@ -11,11 +14,15 @@ import java.sql.Timestamp;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
+import net.logstash.logback.marker.ObjectAppendingMarker;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -102,6 +109,40 @@ class ReservationReportServiceTest {
     String text = new String(bytes, StandardCharsets.UTF_8);
     assertThat(text).startsWith("﻿");
     return RfcCsvParser.parse(text.substring(1));
+  }
+
+  /** 書き出し中に {@link ReservationReportService} が出した INFO ログの、構造化フィールドを集める。 */
+  private record AuditLog(String message, Map<String, String> fields) {}
+
+  private List<AuditLog> runCapturingAudit(ReservationReportCriteria criteria) throws IOException {
+    Logger logger = (Logger) LoggerFactory.getLogger(ReservationReportService.class);
+    ListAppender<ILoggingEvent> appender = new ListAppender<>();
+    appender.start();
+    logger.addAppender(appender);
+    try {
+      run(criteria);
+    } finally {
+      logger.detachAppender(appender);
+    }
+    List<AuditLog> logs = new ArrayList<>();
+    for (ILoggingEvent event : appender.list) {
+      if (event.getLevel() != ch.qos.logback.classic.Level.INFO) {
+        continue;
+      }
+      Map<String, String> fields = new LinkedHashMap<>();
+      Object[] args = event.getArgumentArray();
+      if (args != null) {
+        for (Object arg : args) {
+          if (arg instanceof ObjectAppendingMarker marker) {
+            // kv(name, value) の文字列表現は "name=value"。値は getFieldValue() が protected のため文字列で見る。
+            String text = marker.toString();
+            fields.put(marker.getFieldName(), text.substring(text.indexOf('=') + 1));
+          }
+        }
+      }
+      logs.add(new AuditLog(event.getFormattedMessage(), fields));
+    }
+    return logs;
   }
 
   private static ReservationReportCriteria year2031(List<ReservationStatus> statuses) {
@@ -246,5 +287,51 @@ class ReservationReportServiceTest {
             java.util.stream.IntStream.rangeClosed(1, total)
                 .mapToObj(i -> id(i).toString())
                 .toList());
+  }
+
+  @Test
+  void writeCsv_recordsAuditLogWithConditionsAndCountButNoPersonalContent() throws IOException {
+    insertReservation(
+        id(1), LocalDateTime.of(2031, 3, 1, 10, 0), ReservationStatus.APPROVED, "機密の目的");
+    insertReservation(
+        id(2), LocalDateTime.of(2031, 3, 2, 10, 0), ReservationStatus.PENDING, "別の目的");
+    insertReservation(
+        id(3), LocalDateTime.of(2031, 3, 3, 10, 0), ReservationStatus.REJECTED, "対象外");
+
+    List<AuditLog> logs =
+        runCapturingAudit(
+            ReservationReportCriteria.of(
+                LocalDate.of(2031, 3, 1),
+                LocalDate.of(2031, 3, 2),
+                List.of(ReservationStatus.APPROVED, ReservationStatus.PENDING)));
+
+    assertThat(logs).hasSize(1);
+    AuditLog log = logs.get(0);
+    assertThat(log.fields())
+        .containsEntry("event", "reservation_csv_exported")
+        .containsEntry("userId", USER_ID.toString())
+        .containsEntry("from", "2031-03-01")
+        .containsEntry("to", "2031-03-02")
+        .containsEntry("statuses", "[PENDING, APPROVED]")
+        .containsEntry("rowCount", "2");
+    assertThat(Long.parseLong(log.fields().get("elapsedMillis"))).isGreaterThanOrEqualTo(0L);
+
+    // 申請者名・リソース名・目的などの中身は記録しない（NFR-S6）。
+    String everything = log.message() + log.fields();
+    assertThat(everything)
+        .doesNotContain("帳票 太郎", "帳票会議室", "機密の目的", "別の目的", "report-svc@example.com");
+  }
+
+  @Test
+  void writeCsv_auditLogHasNullPeriodWhenOmitted() throws IOException {
+    insertReservation(id(1), LocalDateTime.of(2031, 3, 1, 10, 0), ReservationStatus.APPROVED, "目的");
+
+    List<AuditLog> logs = runCapturingAudit(ReservationReportCriteria.of(null, null, null));
+
+    assertThat(logs).hasSize(1);
+    assertThat(logs.get(0).fields())
+        .containsEntry("from", "null")
+        .containsEntry("to", "null")
+        .containsEntry("rowCount", "1");
   }
 }
