@@ -56,4 +56,50 @@ public interface ResourceRepository extends JpaRepository<Resource, UUID> {
 
   /** リソースをカテゴリで絞り込んで全件返す（inactive 含む・from/to フィルタ用）。 */
   List<Resource> findByCategory(ResourceCategory category);
+
+  // ---- キーワード検索用（name / description の部分一致）----
+
+  /**
+   * キーワード検索の共通 WHERE 句。
+   *
+   * <p>{@code category} は null で「全カテゴリ」、{@code activeOnly} が true で有効リソースのみ。 {@code pattern} は LIKE
+   * パターン（{@code %} 付き・エスケープ文字は {@code !}）で、常に non-null で渡す。
+   */
+  String SEARCH_WHERE =
+      " WHERE (:activeOnly = false OR r.isActive = true)"
+          + " AND (:category IS NULL OR r.category = :category)"
+          + " AND (LOWER(r.name) LIKE LOWER(:pattern) ESCAPE '!'"
+          + " OR LOWER(r.description) LIKE LOWER(:pattern) ESCAPE '!')";
+
+  /**
+   * キーワードに部分一致するリソースをページネーションで返す。
+   *
+   * @param category カテゴリ（null の場合は全カテゴリ）
+   * @param pattern LIKE パターン（エスケープ文字は {@code !}）
+   * @param activeOnly true の場合は有効リソースのみ
+   * @param pageable ページネーション
+   * @return リソースページ
+   */
+  @Query(
+      value = "SELECT r FROM Resource r" + SEARCH_WHERE,
+      countQuery = "SELECT count(r) FROM Resource r" + SEARCH_WHERE)
+  Page<Resource> searchPaged(
+      @Param("category") ResourceCategory category,
+      @Param("pattern") String pattern,
+      @Param("activeOnly") boolean activeOnly,
+      Pageable pageable);
+
+  /**
+   * キーワードに部分一致するリソースを全件返す（from/to フィルタ用）。
+   *
+   * @param category カテゴリ（null の場合は全カテゴリ）
+   * @param pattern LIKE パターン（エスケープ文字は {@code !}）
+   * @param activeOnly true の場合は有効リソースのみ
+   * @return リソース一覧
+   */
+  @Query("SELECT r FROM Resource r" + SEARCH_WHERE)
+  List<Resource> searchAll(
+      @Param("category") ResourceCategory category,
+      @Param("pattern") String pattern,
+      @Param("activeOnly") boolean activeOnly);
 }

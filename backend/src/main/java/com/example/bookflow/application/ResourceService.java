@@ -63,6 +63,7 @@ public class ResourceService {
    * PENDING} / {@code APPROVED} の予約が存在するリソースを除外する（Java 側で重複判定）。
    *
    * @param category カテゴリフィルタ（null の場合は全カテゴリ）
+   * @param keyword 名称・説明の部分一致キーワード（null・空・空白のみの場合はフィルタしない）
    * @param from 空き確認の開始日時（null の場合はフィルタしない）
    * @param to 空き確認の終了日時（null の場合はフィルタしない）
    * @param isAdmin ADMIN ロールであれば inactive を含む
@@ -72,19 +73,26 @@ public class ResourceService {
   @Transactional(readOnly = true)
   public Page<ResourceResponse> list(
       ResourceCategory category,
+      String keyword,
       LocalDateTime from,
       LocalDateTime to,
       boolean isAdmin,
       Pageable pageable) {
+    String pattern = toLikePattern(keyword);
     if (from != null && to != null) {
-      return listWithAvailabilityFilter(category, from, to, isAdmin, pageable);
+      return listWithAvailabilityFilter(category, pattern, from, to, isAdmin, pageable);
     }
-    return listPaginated(category, isAdmin, pageable);
+    return listPaginated(category, pattern, isAdmin, pageable);
   }
 
-  /** from/to 指定なし：通常ページネーション。 */
+  /** from/to 指定なし：通常ページネーション。pattern が null でなければキーワード検索。 */
   private Page<ResourceResponse> listPaginated(
-      ResourceCategory category, boolean isAdmin, Pageable pageable) {
+      ResourceCategory category, String pattern, boolean isAdmin, Pageable pageable) {
+    if (pattern != null) {
+      return resourceRepository
+          .searchPaged(category, pattern, !isAdmin, pageable)
+          .map(ResourceResponse::from);
+    }
     Page<Resource> page;
     if (isAdmin) {
       page =
@@ -107,12 +115,13 @@ public class ResourceService {
    */
   private Page<ResourceResponse> listWithAvailabilityFilter(
       ResourceCategory category,
+      String pattern,
       LocalDateTime from,
       LocalDateTime to,
       boolean isAdmin,
       Pageable pageable) {
     // 1. 候補リソースを全取得（ページネーション前）
-    List<Resource> candidates = fetchAllCandidates(category, isAdmin);
+    List<Resource> candidates = fetchAllCandidates(category, pattern, isAdmin);
 
     // 2. 候補のうち占有済み予約があるリソース ID を特定（1 クエリ）
     List<UUID> candidateIds = candidates.stream().map(Resource::getId).toList();
@@ -138,7 +147,11 @@ public class ResourceService {
     return new PageImpl<>(content, pageable, total);
   }
 
-  private List<Resource> fetchAllCandidates(ResourceCategory category, boolean isAdmin) {
+  private List<Resource> fetchAllCandidates(
+      ResourceCategory category, String pattern, boolean isAdmin) {
+    if (pattern != null) {
+      return resourceRepository.searchAll(category, pattern, !isAdmin);
+    }
     if (isAdmin) {
       return category != null
           ? resourceRepository.findByCategory(category)
@@ -148,6 +161,36 @@ public class ResourceService {
           ? resourceRepository.findByCategoryAndIsActiveTrue(category)
           : resourceRepository.findByIsActiveTrue();
     }
+  }
+
+  /**
+   * キーワードを前後空白除去し、空・空白のみ・null は「指定なし」として null を返す。
+   *
+   * @param keyword 入力キーワード
+   * @return 正規化後のキーワード（指定なしの場合は null）
+   */
+  private static String normalizeKeyword(String keyword) {
+    if (keyword == null || keyword.isBlank()) {
+      return null;
+    }
+    return keyword.strip();
+  }
+
+  /**
+   * キーワードを LIKE パターン（{@code %キーワード%}）に変換する。
+   *
+   * <p>エスケープ文字 {@code !} と {@code %}・{@code _} は {@code !} でエスケープし、リテラル文字として扱う。
+   *
+   * @param keyword 入力キーワード
+   * @return LIKE パターン（キーワード指定なしの場合は null）
+   */
+  private static String toLikePattern(String keyword) {
+    String normalized = normalizeKeyword(keyword);
+    if (normalized == null) {
+      return null;
+    }
+    String escaped = normalized.replace("!", "!!").replace("%", "!%").replace("_", "!_");
+    return "%" + escaped + "%";
   }
 
   // ---------------------------------------------------------------------------
