@@ -14,8 +14,8 @@ cd frontend && pnpm test reports-csv-route reports-page nav-items
 ```
 
 ### 2. 結果の確認（2026-12-11 の実測）
-- **backend**: 27 スイート 200 件、失敗 0、スキップ 0。うち本課題の新規は 47 件
-  - `ReservationCsvFormatterTest` 13、`ReservationCsvFormatterPropertyTest` 5（各 1000 試行）、`ReservationReportCriteriaTest` 7、`ReservationReportServiceTest` 8、`ReportControllerTest` 11、`ReportStreamingSecurityTest` 3
+- **backend**: 27 スイート 202 件、失敗 0、スキップ 0。うち本課題の新規は 49 件
+  - `ReservationCsvFormatterTest` 13、`ReservationCsvFormatterPropertyTest` 5（各 1000 試行）、`ReservationReportCriteriaTest` 7、`ReservationReportServiceTest` 10、`ReportControllerTest` 11、`ReportStreamingSecurityTest` 3
 - **frontend**: 13 ファイル 103 件、失敗 0。うち本課題の新規は `reports-csv-route` 9、`reports-page` 5、`nav-items`（更新）
 - **カバレッジ**: 計測していない（Jacoco などは未導入）。数値の目標もない
 - **レポートの場所**: `backend/build/reports/tests/test/index.html`、`backend/build/test-results/test/*.xml`

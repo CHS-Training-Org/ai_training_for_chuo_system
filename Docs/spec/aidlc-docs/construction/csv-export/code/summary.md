@@ -15,7 +15,7 @@
 - `presentation/ReportController.java`
 
 **作成（テスト）** — `src/test/java/com/example/bookflow/` ほか
-- `application/ReservationCsvFormatterTest.java`（13）、`ReservationCsvFormatterPropertyTest.java`（5 プロパティ × 1000 試行）、`ReservationReportCriteriaTest.java`（7、うち 1 つは P-06 のプロパティ）、`ReservationReportServiceTest.java`（8。501 件の複数ページを含む）
+- `application/ReservationCsvFormatterTest.java`（13）、`ReservationCsvFormatterPropertyTest.java`（5 プロパティ × 1000 試行）、`ReservationReportCriteriaTest.java`（7、うち 1 つは P-06 のプロパティ）、`ReservationReportServiceTest.java`（10。501 件の複数ページを含む）
 - `presentation/ReportControllerTest.java`（11）、`ReportStreamingSecurityTest.java`（3。**計画外の追加**。下記）
 - `support/RfcCsvParser.java`、`support/ReservationCsvRowArbitraries.java`
 - `src/test/resources/jqwik.properties`
@@ -35,7 +35,7 @@
 
 | 確認 | 結果 |
 |---|---|
-| `./gradlew spotlessCheck checkstyleMain test` | 成功。27 スイート 200 件、失敗 0・スキップ 0 |
+| `./gradlew spotlessCheck checkstyleMain test` | 成功。27 スイート 202 件、失敗 0・スキップ 0 |
 | `pnpm test` | 成功。13 ファイル 103 件 |
 | `pnpm lint` / `pnpm format:check` / `tsc --noEmit` | いずれも終了コード 0 |
 | 実 PostgreSQL（開発 DB、別ポート 8081 に今回のビルドを起動して `curl`） | ADMIN: 200、BOM（`ef bb bf`）、`text/csv;charset=UTF-8`、`Content-Disposition`、`Cache-Control: no-store`、期間・ステータスの絞り込み、0 件はヘッダのみ。MEMBER: 403。`from > to` と不正な `status`: 400。検証後に 8081 は停止済み |
@@ -70,3 +70,10 @@
 
 - 追加: `ReportStreamingSecurityTest`（実 Tomcat）。
 - 実施した任意項目: `/admin/reports` の描画テスト（`@testing-library/react` が使えたため）。
+
+## 追記（PR レビュー観点2 の指摘対応）
+
+- 変異テストで、ダウンロードの監査ログ（NFR-S6）の呼び出しを削除しても全テストが通ることを確認した
+- `ReservationReportServiceTest` に 2 件を追加した: 条件（from・to・statuses）・userId・rowCount・elapsedMillis が構造化フィールドに出ること、申請者名・リソース名・目的・メールがログに出ないこと、期間省略時は from・to が null であること
+- 追加後、監査ログの除去・rowCount の固定・userId の除去・個人情報の混入・to の記録のずれ、の 5 変異をすべて検出
+- backend は 27 スイート 202 件、失敗 0

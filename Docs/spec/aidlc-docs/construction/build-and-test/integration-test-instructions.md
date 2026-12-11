@@ -8,7 +8,7 @@ FE（画面 → BFF）→ BE → DB の連携と、Spring Security（ステー�
 | 範囲 | テスト | 確認内容 |
 |---|---|---|
 | BE の API（MockMvc + H2） | `ReportControllerTest` | ADMIN 200・ヘッダ・BOM・本文、MEMBER/APPROVER 403、未認証 401、不正な日付・期間・ステータスで 400（ストリーミング開始前） |
-| BE の書き出し（H2） | `ReservationReportServiceTest` | 期間の半開区間、ステータス、並び順、0 件、501 件（複数ページ）の重複・欠落なし、BOM が 1 回 |
+| BE の書き出し（H2） | `ReservationReportServiceTest` | 期間の半開区間、ステータス、並び順、0 件、501 件（複数ページ）の重複・欠落なし、BOM が 1 回、監査ログ（条件・件数・個人情報を含まないこと） |
 | BE の実 HTTP（Tomcat + 本物のフィルタチェーン） | `ReportStreamingSecurityTest` | Bearer JWT で 200 の全件、ASYNC ディスパッチで AccessDenied が出ない、MEMBER 403、無効トークン 401 |
 | FE の BFF（MSW） | `reports-csv-route.test.ts` | JWT の付与、クエリのホワイトリスト、BOM のバイト列、BE の 403/400 のそのまま返却、502 |
 
