@@ -19,7 +19,7 @@ timestamp: 2026-11-07
 
 - **Project Type**: Brownfield
 - **Start Date**: 2026-12-11T02:09:40Z
-- **Current Stage**: INCEPTION - Reverse Engineering（承認待ち）
+- **Current Stage**: Operations（PR 作成と CI）
 - **Workspace Root**: /workspace
 - **Target Branch**: feature/CHS-WATANABE-YOSHIO/29-csv-export
 - **Target Enhancement Sheet**: docs-next/docs/spec/enhancements/intermediate/csv-export.md
@@ -34,9 +34,9 @@ timestamp: 2026-11-07
 
 | Extension | Enabled | Decided At |
 |---|---|---|
-| Security Baseline | — | — |
-| Resiliency Baseline | — | — |
-| Property-Based Testing | — | — |
+| Security Baseline | No | Requirements Analysis |
+| Resiliency Baseline | No | Requirements Analysis |
+| Property-Based Testing | Partial（PBT-02, 03, 07, 08, 09 のみ必須。jqwik を使う） | Requirements Analysis |
 
 ## Stage Progress
 
@@ -44,31 +44,31 @@ timestamp: 2026-11-07
 
 - [x] Workspace Detection
 - [x] Reverse Engineering（Brownfield の場合）
-- [ ] Requirements Analysis
-- [ ] User Stories（条件付き）
-- [ ] Workflow Planning
-- [ ] Application Design（条件付き）
-- [ ] Units Generation（条件付き）
+- [x] Requirements Analysis
+- [x] User Stories（条件付き）— SKIP
+- [x] Workflow Planning
+- [ ] Application Design（条件付き）— SKIP
+- [ ] Units Generation（条件付き）— SKIP
 
 ### CONSTRUCTION PHASE
 
-- [ ] Functional Design（条件付き、ユニット別）
-- [ ] NFR Requirements（条件付き、ユニット別）
-- [ ] NFR Design（条件付き、ユニット別）
-- [ ] Infrastructure Design（条件付き、ユニット別）
-- [ ] Code Generation（必須、ユニット別）
-- [ ] Build and Test（必須）
+- [x] Functional Design（条件付き、ユニット別）— EXECUTE
+- [x] NFR Requirements（条件付き、ユニット別）— EXECUTE（軽量）
+- [ ] NFR Design（条件付き、ユニット別）— SKIP
+- [ ] Infrastructure Design（条件付き、ユニット別）— SKIP
+- [x] Code Generation（必須、ユニット別）— EXECUTE
+- [x] Build and Test（必須）— EXECUTE
 
 ### OPERATIONS PHASE
 
-- [ ] Operations（プレースホルダー）
+- [ ] Operations（プレースホルダー。BookFlow では PR と CI の品質ゲート）
 
 ## Current Status
 
-- **Lifecycle Phase**: INCEPTION
-- **Current Stage**: Reverse Engineering（承認待ち）
-- **Next Stage**: Requirements Analysis
-- **Status**: Waiting for Approval
+- **Lifecycle Phase**: CONSTRUCTION
+- **Current Stage**: Operations（PR 作成と CI）
+- **Next Stage**: なし（CI 緑・セルフレビュー後にマージ）
+- **Status**: In Progress
 
 ## Reverse Engineering Status
 
