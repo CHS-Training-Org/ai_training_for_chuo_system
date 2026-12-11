@@ -2,6 +2,7 @@ package com.example.bookflow.application;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyCollection;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.lenient;
@@ -215,6 +216,61 @@ class ResourceServiceTest {
       Page<ResourceResponse> result = resourceService.list(null, null, null, true, pageable);
 
       assertThat(result.getContent()).hasSize(2);
+    }
+
+    @Test
+    void list_withKeyword_usesSpecificationInsteadOfDerivedQueries() {
+      when(resourceRepository.findAll(
+              org.mockito.ArgumentMatchers
+                  .<org.springframework.data.jpa.domain.Specification<Resource>>any(),
+              eq(pageable)))
+          .thenReturn(new PageImpl<>(java.util.List.of(activeResource)));
+
+      Page<ResourceResponse> result =
+          resourceService.list(null, "  会議 ", null, null, false, pageable);
+
+      assertThat(result.getContent()).hasSize(1);
+      org.mockito.Mockito.verify(resourceRepository, org.mockito.Mockito.never())
+          .findByIsActiveTrue(pageable);
+    }
+
+    @Test
+    void list_withBlankKeyword_behavesAsWithoutKeyword() {
+      when(resourceRepository.findByIsActiveTrue(pageable))
+          .thenReturn(new PageImpl<>(java.util.List.of(activeResource)));
+
+      Page<ResourceResponse> result =
+          resourceService.list(null, "   ", null, null, false, pageable);
+
+      assertThat(result.getContent()).hasSize(1);
+      org.mockito.Mockito.verify(resourceRepository, org.mockito.Mockito.never())
+          .findAll(
+              org.mockito.ArgumentMatchers
+                  .<org.springframework.data.jpa.domain.Specification<Resource>>any(),
+              any(Pageable.class));
+    }
+
+    @Test
+    void list_withKeywordAndOccupiedTimeFilter_excludesOccupiedCandidate() {
+      LocalDateTime from = LocalDateTime.of(2025, 6, 1, 10, 0);
+      LocalDateTime to = LocalDateTime.of(2025, 6, 1, 12, 0);
+      when(resourceRepository.findAll(
+              org.mockito.ArgumentMatchers
+                  .<org.springframework.data.jpa.domain.Specification<Resource>>any()))
+          .thenReturn(java.util.List.of(activeResource));
+      Reservation occupying =
+          makeReservation(
+              UUID.randomUUID(),
+              activeResource,
+              from.minusHours(1),
+              to.plusHours(1),
+              ReservationStatus.APPROVED);
+      when(reservationRepository.findByResource_IdInAndStatusIn(anyCollection(), anyCollection()))
+          .thenReturn(java.util.List.of(occupying));
+
+      Page<ResourceResponse> result = resourceService.list(null, "会議", from, to, false, pageable);
+
+      assertThat(result.getContent()).isEmpty();
     }
 
     @Test
