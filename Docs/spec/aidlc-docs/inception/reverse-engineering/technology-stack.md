@@ -1,17 +1,18 @@
 # Technology Stack
 
 ## Programming Languages
-- Java 25 / TypeScript
+- Java 25 - backend
+- TypeScript - frontend
 
 ## Frameworks
-- Spring Boot 4.0, Spring Data JPA, Springdoc OpenAPI 3.0.1
-- Next.js 15 (App Router), React 19, Tailwind CSS v4, shadcn/ui
+- Spring Boot 4.0（Web / Data JPA / Security OAuth2 Resource Server / Validation）
+- Next.js 15（App Router）/ React 19 / Tailwind CSS v4 / shadcn/ui
 
 ## Infrastructure
-- PostgreSQL, Flyway（ローカルは docker compose）
+- PostgreSQL + Flyway（V001 のみ）、cognito-local
 
 ## Build Tools
-- Gradle wrapper, pnpm
+- Gradle（Kotlin DSL）、pnpm
 
 ## Testing Tools
-- JUnit 5 + H2 + Mockito / Vitest + MSW + Playwright
+- JUnit 5 / Mockito / H2、Vitest / MSW / Playwright

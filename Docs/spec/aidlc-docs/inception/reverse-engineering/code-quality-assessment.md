@@ -1,18 +1,19 @@
 # Code Quality Assessment
 
 ## Test Coverage
-- **Overall**: 一覧に関する BE テストあり（`ResourceServiceTest`, `ResourceControllerTest`）。詳細な網羅率は未計測
-- **Unit Tests**: BE/FE ともにあり
-- **Integration Tests**: BE Controller テスト、FE は Playwright E2E
+- **Overall**: Fair
+- **Unit Tests**: Service / Specification のテストあり（`ReservationServiceTest`、`ResourceSpecificationsTest` 等）
+- **Integration Tests**: Controller テスト（`BaseControllerTest` + `@WithMockAdmin` 等）あり
 
 ## Code Quality Indicators
-- **Linting**: oxlint / Spotless + Checkstyle
-- **Code Style**: 一貫（Javadoc あり）
-- **Documentation**: 十分
+- **Linting**: Spotless + Checkstyle（BE）、oxlint + oxfmt（FE）
+- **Code Style**: Consistent
+- **Documentation**: Good（Javadoc 充実）
 
 ## Technical Debt
-- 一覧の Repository メソッドが category × isAdmin で増殖しており、条件追加ごとに分岐が倍増する
+- `ReservationController` は `@PreAuthorize` を使わず Service で権限を判定している（本課題の ADMIN 限定は新規コントローラ側で `@PreAuthorize` を使う前例あり）
+- `api-client.ts` は JSON 専用で、CSV（テキスト／バイナリ）を扱えない
 
 ## Patterns and Anti-patterns
-- **Good Patterns**: 4 レイヤー分離、Server Components 優先
-- **Anti-patterns**: 派生クエリの組み合わせ爆発（上記）
+- **Good Patterns**: レイヤー分離、Specification 合成、DTO の record 化
+- **Anti-patterns**: 特になし

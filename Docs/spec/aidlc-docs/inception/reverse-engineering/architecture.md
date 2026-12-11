@@ -1,34 +1,34 @@
 # System Architecture
 
 ## System Overview
-Next.js（BFF + UI）が Server Actions 経由で Spring Boot の REST API を呼ぶ 2 層構成。バックエンドは domain / application / presentation / infrastructure の 4 レイヤー。
+Next.js（BFF + UI）が Server Actions 経由で Spring Boot の REST API を呼ぶ 2 層構成。認証は Cognito（Better Auth）発行の JWT を BE が OAuth2 Resource Server として検証する。DB は PostgreSQL（Flyway で管理）。
 
 ## Architecture Diagram
 
 ```mermaid
 flowchart LR
-    Page["page.tsx (Server Component)"] --> Action["listResourcesAction"]
-    Form["ResourceFilterForm (Client)"] -->|"router.push ?category,from,to"| Page
-    Action -->|"GET /api/resources"| Ctrl["ResourceController"]
-    Ctrl --> Svc["ResourceService.list"]
-    Svc --> Repo["ResourceRepository"]
-    Svc --> RRepo["ReservationRepository"]
-    Repo --> DB[("PostgreSQL")]
+    Browser["ブラウザ"] --> Next["Next.js App Router / Server Actions"]
+    Next -->|Bearer JWT| Spring["Spring Boot REST API"]
+    Spring --> Db[("PostgreSQL")]
+    Next --> Auth["Better Auth + Cognito"]
 ```
 
 ## Component Descriptions
-### ResourceService.list
-- **Purpose**: 一覧取得。from/to 両方指定時は全候補を取得し Java 側で占有重複を除外して手動ページネーション。それ以外は Repository のページネーションを使用
-- **Dependencies**: ResourceRepository, ReservationRepository
+### backend（4 レイヤー）
+- **Purpose**: domain（Entity・Repository・Specification）/ application（Service）/ presentation（Controller・DTO・例外ハンドラ）/ infrastructure（Security・Config）
+- **Dependencies**: PostgreSQL、JWK Set（認証）
+- **Type**: Application
+### frontend
+- **Purpose**: `src/app`（ページ）/ `src/server/actions`（BFF）/ `src/lib/api-client.ts`（BE 呼び出し共通クライアント）
 - **Type**: Application
 
 ## Data Flow
-フォーム送信 → URL searchParams 更新 → page.tsx が listResourcesAction 呼び出し → BE が Page を返却 → カード描画。
+一覧系: ページ（Server Component）→ Server Action → `createApiClient(getToken)` → BE。`api-client.ts` は JSON 前提（`Content-Type: application/json`、`res.json()` + Zod）で、バイナリ・テキスト本文を返す経路は無い。
 
 ## Integration Points
-- **External APIs**: なし
-- **Databases**: PostgreSQL（`resources`, `reservations`）
+- **External APIs**: Cognito（認証）
+- **Databases**: PostgreSQL（H2 はテスト）
 - **Third-party Services**: なし
 
 ## Infrastructure Components
-本作業の対象外（変更なし）。
+- **Deployment Model**: DevContainer + Docker Compose（ローカル）。
