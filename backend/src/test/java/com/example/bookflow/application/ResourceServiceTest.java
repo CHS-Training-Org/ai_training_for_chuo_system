@@ -2,9 +2,13 @@ package com.example.bookflow.application;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.anyCollection;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.lenient;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import com.example.bookflow.application.exception.ResourceNotFoundException;
@@ -201,7 +205,7 @@ class ResourceServiceTest {
       when(resourceRepository.findByIsActiveTrue(pageable))
           .thenReturn(new PageImpl<>(java.util.List.of(activeResource)));
 
-      Page<ResourceResponse> result = resourceService.list(null, null, null, false, pageable);
+      Page<ResourceResponse> result = resourceService.list(null, null, null, null, false, pageable);
 
       assertThat(result.getContent()).hasSize(1);
       assertThat(result.getContent().get(0).id()).isEqualTo(ACTIVE_ID);
@@ -212,7 +216,7 @@ class ResourceServiceTest {
       when(resourceRepository.findAll(pageable))
           .thenReturn(new PageImpl<>(java.util.List.of(activeResource, inactiveResource)));
 
-      Page<ResourceResponse> result = resourceService.list(null, null, null, true, pageable);
+      Page<ResourceResponse> result = resourceService.list(null, null, null, null, true, pageable);
 
       assertThat(result.getContent()).hasSize(2);
     }
@@ -235,7 +239,7 @@ class ResourceServiceTest {
       when(reservationRepository.findByResource_IdInAndStatusIn(anyCollection(), anyCollection()))
           .thenReturn(java.util.List.of(occupying));
 
-      Page<ResourceResponse> result = resourceService.list(null, from, to, false, pageable);
+      Page<ResourceResponse> result = resourceService.list(null, null, from, to, false, pageable);
 
       assertThat(result.getContent()).isEmpty();
     }
@@ -254,7 +258,105 @@ class ResourceServiceTest {
       when(reservationRepository.findByResource_IdInAndStatusIn(anyCollection(), anyCollection()))
           .thenReturn(java.util.List.of(adjacent));
 
-      Page<ResourceResponse> result = resourceService.list(null, from, to, false, pageable);
+      Page<ResourceResponse> result = resourceService.list(null, null, from, to, false, pageable);
+
+      assertThat(result.getContent()).hasSize(1);
+    }
+
+    // ---- キーワード検索 ----
+
+    @Test
+    void list_memberWithKeyword_usesSearchQueryWithActiveOnly() {
+      when(resourceRepository.searchPaged(null, "%会議%", true, pageable))
+          .thenReturn(new PageImpl<>(java.util.List.of(activeResource)));
+
+      Page<ResourceResponse> result = resourceService.list(null, "会議", null, null, false, pageable);
+
+      assertThat(result.getContent()).hasSize(1);
+      assertThat(result.getContent().get(0).id()).isEqualTo(ACTIVE_ID);
+      // キーワード指定時は既存の派生クエリを通らない
+      verify(resourceRepository, never()).findByIsActiveTrue(pageable);
+    }
+
+    @Test
+    void list_adminWithKeyword_searchesIncludingInactive() {
+      when(resourceRepository.searchPaged(null, "%備品%", false, pageable))
+          .thenReturn(new PageImpl<>(java.util.List.of(inactiveResource)));
+
+      Page<ResourceResponse> result = resourceService.list(null, "備品", null, null, true, pageable);
+
+      assertThat(result.getContent()).hasSize(1);
+      assertThat(result.getContent().get(0).id()).isEqualTo(INACTIVE_ID);
+    }
+
+    @Test
+    void list_blankKeyword_usesExistingQuery() {
+      when(resourceRepository.findByIsActiveTrue(pageable))
+          .thenReturn(new PageImpl<>(java.util.List.of(activeResource)));
+
+      // null / 空文字 / 空白のみは、いずれもキーワード指定なしと同じ扱い
+      for (String blank : new String[] {null, "", "   "}) {
+        Page<ResourceResponse> result =
+            resourceService.list(null, blank, null, null, false, pageable);
+
+        assertThat(result.getContent()).hasSize(1);
+      }
+      verify(resourceRepository, never()).searchPaged(any(), any(), anyBoolean(), any());
+    }
+
+    @Test
+    void list_keywordWithCategoryAndTimeRange_appliesAllConditions() {
+      LocalDateTime from = LocalDateTime.of(2025, 6, 1, 10, 0);
+      LocalDateTime to = LocalDateTime.of(2025, 6, 1, 12, 0);
+      Resource otherRoom = makeResource(UUID.randomUUID(), "第2会議室", ResourceCategory.ROOM, true);
+
+      // カテゴリ・キーワードで絞った候補（activeResource と otherRoom）
+      when(resourceRepository.searchAll(ResourceCategory.ROOM, "%会議%", true))
+          .thenReturn(java.util.List.of(activeResource, otherRoom));
+      // activeResource だけが指定時間帯と重複する予約を持つ
+      Reservation occupying =
+          makeReservation(
+              UUID.randomUUID(),
+              activeResource,
+              from.minusHours(1),
+              to.plusHours(1),
+              ReservationStatus.APPROVED);
+      when(reservationRepository.findByResource_IdInAndStatusIn(anyCollection(), anyCollection()))
+          .thenReturn(java.util.List.of(occupying));
+
+      Page<ResourceResponse> result =
+          resourceService.list(ResourceCategory.ROOM, "会議", from, to, false, pageable);
+
+      assertThat(result.getContent())
+          .extracting(ResourceResponse::id)
+          .containsExactly(otherRoom.getId());
+    }
+
+    @Test
+    void list_keywordWithTimeRange_paginatesManually() {
+      LocalDateTime from = LocalDateTime.of(2025, 6, 1, 10, 0);
+      LocalDateTime to = LocalDateTime.of(2025, 6, 1, 12, 0);
+      Resource r2 = makeResource(UUID.randomUUID(), "会議室B", ResourceCategory.ROOM, true);
+      Resource r3 = makeResource(UUID.randomUUID(), "会議室C", ResourceCategory.ROOM, true);
+      when(resourceRepository.searchAll(null, "%会議%", true))
+          .thenReturn(java.util.List.of(activeResource, r2, r3));
+
+      // 2 件/ページの 2 ページ目（全 3 件）
+      Pageable second = PageRequest.of(1, 2);
+      Page<ResourceResponse> result = resourceService.list(null, "会議", from, to, false, second);
+
+      assertThat(result.getTotalElements()).isEqualTo(3);
+      assertThat(result.getContent()).hasSize(1);
+    }
+
+    @Test
+    void list_keywordWithWildcardChars_escapesPattern() {
+      // 前後の空白は除去され、! % _ は ! でエスケープされる
+      when(resourceRepository.searchPaged(null, "%100!%!_!!%", true, pageable))
+          .thenReturn(new PageImpl<>(java.util.List.of(activeResource)));
+
+      Page<ResourceResponse> result =
+          resourceService.list(null, "  100%_!  ", null, null, false, pageable);
 
       assertThat(result.getContent()).hasSize(1);
     }
