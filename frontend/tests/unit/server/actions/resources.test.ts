@@ -52,6 +52,60 @@ describe("listResourcesAction", () => {
     expect(result.content).toHaveLength(1);
   });
 
+  /** 一覧 API に実際に送られたクエリを捕捉する。 */
+  function captureQuery(): { current: URLSearchParams | null } {
+    const captured: { current: URLSearchParams | null } = { current: null };
+    server.use(
+      http.get("/api/backend/resources", ({ request }) => {
+        captured.current = new URL(request.url).searchParams;
+        return HttpResponse.json({
+          content: [],
+          totalElements: 0,
+          totalPages: 0,
+          number: 0,
+          size: 20,
+          first: true,
+          last: true,
+        });
+      }),
+    );
+    return captured;
+  }
+
+  it("keyword をカテゴリ・期間と組み合わせてクエリに載せる", async () => {
+    const captured = captureQuery();
+
+    await listResourcesAction({
+      keyword: "会議",
+      category: "ROOM",
+      from: "2025-06-01T09:00:00",
+      to: "2025-06-01T18:00:00",
+    });
+
+    expect(captured.current?.get("keyword")).toBe("会議");
+    expect(captured.current?.get("category")).toBe("ROOM");
+    expect(captured.current?.get("from")).toBe("2025-06-01T09:00:00");
+    expect(captured.current?.get("to")).toBe("2025-06-01T18:00:00");
+  });
+
+  it("keyword の前後の空白を除去して送る", async () => {
+    const captured = captureQuery();
+
+    await listResourcesAction({ keyword: "  会議室 " });
+
+    expect(captured.current?.get("keyword")).toBe("会議室");
+  });
+
+  it("keyword が未指定・空・空白のみのときはクエリに載せない", async () => {
+    for (const keyword of [undefined, "", "   "]) {
+      const captured = captureQuery();
+
+      await listResourcesAction({ keyword });
+
+      expect(captured.current?.has("keyword")).toBe(false);
+    }
+  });
+
   it("401 時: ApiClientError をスローする", async () => {
     server.use(
       http.get("/api/backend/resources", () => {
