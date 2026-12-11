@@ -188,3 +188,26 @@ timestamp: 2026-08-29
 **Context**: Build and Test 完了。ブラウザでの手動確認（Scenario 3）は学習者が実施し、すべて期待どおり（summary に反映）。次は /commit-push、/create-pr。
 
 ---
+
+## PR レビュー指摘への対応（観点2: page.tsx のテスト不足）
+**Timestamp**: 2026-12-11T07:36:59+00:00
+**User Input**: "PR #215 の AI レビュー（観点2）で NG になりました。次の指摘に対応してください。指摘：frontend/src/app/(authenticated)/resources/page.tsx の変更を検証するテストがない。（1）searchParams.keyword を listResourcesAction に渡すこと（page.tsx:36）（2）defaultKeyword で入力欄に復元すること（page.tsx:63）（3）key により、検索条件が変わったとき入力欄がリセットされること（page.tsx:61）。対応方針：Vitest でテストを追加する。置き場所と命名はコーディング規約に従う。各テストで、該当する行を取り消すと失敗することを確認する（変異テスト）。確認後は必ず元に戻す。pnpm format / pnpm lint / pnpm test を通す。PR の本文は変更しない（gh pr edit は使わない）。まず、テストの方針を提示して、承認を待ってください。"
+**AI Response**: テスト方針（配置: tests/unit/app/(authenticated)/resources/page.test.tsx、3 指摘に 1 対 1 対応、変異テスト手順）を提示し、承認を待った。
+**Context**: Code Generation 後のレビュー対応。ステージ外の追加作業。
+
+---
+
+## PR レビュー指摘への対応 - 方針承認と実施結果
+**Timestamp**: 2026-12-11T07:36:59+00:00
+**User Input**: "方針を承認します。1. その進め方で問題ありません。コミットと push は、こちらから指示します。2. 監査ログへの追記もお願いします。コミットはテストとは分けて docs(aidlc): にしてください。3. 了解です。PR 本文は自分で更新します。"
+**AI Response**: frontend/tests/unit/app/(authenticated)/resources/page.test.tsx を新規作成（7 テスト）。src/ は変更していない。
+**Context**: 実施結果
+- テスト: keyword の受け渡し 2、入力欄の復元 2、key によるリセット 3
+- 変異テスト（各 1 行を取り消し、確認後に元へ復元。src/ の git diff が空であることを確認）:
+  - page.tsx:36 keyword の受け渡しを削除 → 受け渡しのテスト 1 件が失敗
+  - page.tsx:63 defaultKeyword を削除 → 復元のテスト 1 件とリセットのテスト 2 件が失敗（リセットのテストは復元に依存するため）
+  - page.tsx:61 key を削除 → リセットのテスト 3 件が失敗
+- pnpm format（差分なし）、pnpm lint（指摘なし）、pnpm test（12 ファイル、101 件、失敗 0。従来 94 件から +7）、pnpm build（成功）
+- コミットと push は学習者の指示を待つ。PR 本文は学習者が更新する（AI は gh pr edit を使わない）
+
+---
