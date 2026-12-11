@@ -11,7 +11,7 @@ references:
   - ./er-diagram.md
   - ./api-spec.md
   - ../learn/glossary.md
-last_updated: '2026-12-10T00:00:00+09:00'
+last_updated: '2026-12-11T00:00:00+09:00'
 ---
 
 # 要件定義
@@ -54,7 +54,7 @@ last_updated: '2026-12-10T00:00:00+09:00'
 | 繰り返し予約（毎週・毎月）の追加 | frontend + backend |
 | カレンダービュー（週/月表示）の実装 | frontend |
 | 利用実績の集計・グラフ表示 | frontend + backend |
-| CSV / PDF 帳票出力 | backend + frontend |
+| PDF 帳票出力（予約一覧の CSV 出力は [UC-09](#uc-09) で追加済み） | backend + frontend |
 | 多段階承認フローの設定 | backend |
 | 部署ごとの承認者設定（管理者機能） | frontend + backend |
 | E2E テストの追加 | frontend |
@@ -70,7 +70,7 @@ last_updated: '2026-12-10T00:00:00+09:00'
 
 ## 主要ユースケース一覧
 
-ベース実装がカバーする 8 ユースケース。詳細は各セクションを参照。
+UC-01〜UC-08 はベース実装、UC-09 以降は学習者拡張課題で追加したユースケース。詳細は各セクションを参照。
 
 | UC | ユースケース | 主なロール | 記載セクション |
 |----|-------------|-----------|---------------|
@@ -82,6 +82,7 @@ last_updated: '2026-12-10T00:00:00+09:00'
 | [UC-06](#uc-06) | 承認者が予約を承認 or 却下する | APPROVER / ADMIN | §承認 |
 | [UC-07](#uc-07) | 社員が自分の予約一覧を確認・編集・キャンセルする | 全員（ADMIN は全件） | §予約 |
 | [UC-08](#uc-08) | 管理者がリソースを登録・編集する | ADMIN | §リソース |
+| [UC-09](#uc-09) | 管理者が予約一覧を CSV で出力する | ADMIN | §帳票出力 |
 
 ---
 
@@ -118,6 +119,7 @@ BookFlow は 3 種のロールで操作権限を制御する。
 | `GET /api/users/me` | ✅ | ✅ | ✅ |
 | `GET /api/users` | ❌ | ❌ | ✅ |
 | `GET /api/departments` | ✅ | ✅ | ✅ |
+| `GET /api/reports/reservations/csv` | ❌ | ❌ | ✅ |
 
 #### 画面アクセス権限
 
@@ -133,6 +135,7 @@ BookFlow は 3 種のロールで操作権限を制御する。
 | `/approvals` | ❌ | ✅ | ✅ |
 | `/admin/resources` | ❌ | ❌ | ✅ |
 | `/admin/users` | ❌ | ❌ | ✅ |
+| `/admin/reports` | ❌ | ❌ | ✅ |
 | `/auth/signin` | ✅（未認証） | ✅（未認証） | ✅（未認証） |
 
 ### 予約ステータス遷移図
@@ -351,6 +354,26 @@ AND end_at > :startAt
 |---|------|
 | DASH-01 | ダッシュボードにサインイン中ユーザーのマイ予約件数（`PENDING` / `APPROVED` 件数）を集計表示する |
 | DASH-02 | APPROVER / ADMIN は承認待ち件数（自分が担当する `approval_steps.status = 'PENDING'` の件数）を表示する |
+
+---
+
+## §帳票出力
+
+### UC-09：管理者が予約一覧を CSV で出力する {#uc-09}
+
+#### 機能要件
+
+| # | 要件 |
+|---|------|
+| RPT-01 | ADMIN は `GET /api/reports/reservations/csv` で、予約一覧を CSV（`Content-Type: text/csv`）としてダウンロードできる |
+| RPT-02 | CSV には予約 ID・リソース名・申請者名・開始日時・終了日時・目的・承認状態を含む。先頭に日本語のヘッダ行を置く。文字コードは UTF-8（BOM 付き） |
+| RPT-03 | 出力対象を、期間（`from`・`to`。予約の開始日時に対して、`to` はその日の終わりまで含む）と承認ステータス（`status`。複数可。省略時は `DRAFT` を除く）で絞り込める |
+| RPT-04 | ADMIN 以外のロール（MEMBER / APPROVER）は `403 Forbidden` とする（バックエンドの認可で保護する） |
+| RPT-05 | 管理者向けの帳票出力画面（`/admin/reports`）に「CSV ダウンロード」ボタンを置き、クリックでブラウザに CSV ファイルをダウンロードさせる |
+| RPT-06 | `=`・`+`・`-`・`@` で始まる値は、先頭に `'` を付けて出力する（Excel での数式実行を防ぐ） |
+| RPT-07 | 条件に合う予約が 0 件のときは、ヘッダ行のみの CSV を返す |
+
+> 利用実績の集計・CSV 出力は本ユースケースの対象外（別の拡張課題）。
 
 ---
 
