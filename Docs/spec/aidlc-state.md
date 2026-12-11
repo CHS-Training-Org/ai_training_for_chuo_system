@@ -17,12 +17,12 @@ timestamp: 2026-11-07
 
 ## Project Information
 
-- **Project Type**: [Greenfield/Brownfield]
-- **Start Date**: [ISO 8601 timestamp]
-- **Current Stage**: [INCEPTION - Workspace Detection]
+- **Project Type**: Brownfield
+- **Start Date**: 2026-12-11T13:00:24Z
+- **Current Stage**: AI-DLC ワークフロー完了
 - **Workspace Root**: /workspace
-- **Target Branch**: [feature/<GitHubユーザー名>/<issue番号>-<short-desc>]
-- **Target Enhancement Sheet**: [docs-next/docs/spec/enhancements/<難易度>/<short-desc>.md、または なし]
+- **Target Branch**: feature/CHS-SHIMMURA-NAOKI/27-calendar-view
+- **Target Enhancement Sheet**: docs-next/docs/spec/enhancements/intermediate/calendar-view.md
 
 ## Code Location Rules
 
@@ -34,38 +34,39 @@ timestamp: 2026-11-07
 
 | Extension | Enabled | Decided At |
 |---|---|---|
-| Security Baseline | — | — |
-| Resiliency Baseline | — | — |
-| Property-Based Testing | — | — |
+| Security Baseline | No | Requirements Analysis |
+| Resiliency Baseline | No | Requirements Analysis |
+| Property-Based Testing | No | Requirements Analysis |
 
 ## Stage Progress
 
 ### INCEPTION PHASE
 
-- [ ] Workspace Detection
-- [ ] Reverse Engineering（Brownfield の場合）
-- [ ] Requirements Analysis
-- [ ] User Stories（条件付き）
-- [ ] Workflow Planning
-- [ ] Application Design（条件付き）
-- [ ] Units Generation（条件付き）
+- [x] Workspace Detection - 2026-12-11T13:00:24Z
+- [x] Reverse Engineering（Brownfield の場合）- 2026-12-11T13:30:00Z 承認済み
+- [x] Requirements Analysis - 2026-12-11T14:10:00Z 承認済み
+- [-] User Stories（条件付き）- SKIP（単一画面の表示拡張で、利用者の役割も 1 種類のため）
+- [x] Workflow Planning - 2026-12-11T14:30:00Z 承認済み
+- [-] Application Design（条件付き）- SKIP
+- [-] Units Generation（条件付き）- SKIP
 
 ### CONSTRUCTION PHASE
 
-- [ ] Functional Design（条件付き、ユニット別）
-- [ ] NFR Requirements（条件付き、ユニット別）
-- [ ] NFR Design（条件付き、ユニット別）
-- [ ] Infrastructure Design（条件付き、ユニット別）
-- [ ] Code Generation（必須、ユニット別）
-- [ ] Build and Test（必須）
+- [-] Functional Design（条件付き、ユニット別）- SKIP
+- [-] NFR Requirements（条件付き、ユニット別）- SKIP
+- [-] NFR Design（条件付き、ユニット別）- SKIP
+- [-] Infrastructure Design（条件付き、ユニット別）- SKIP
+- [x] Update Spec（BookFlow 独自の Spec-first）- 2026-12-11T14:50:00Z 承認済み
+- [x] Code Generation（必須、ユニット別）- 2026-12-11T16:00:00Z 承認済み（ブラウザ確認後）
+- [x] Build and Test（必須）- 2026-12-11T17:50:00Z 承認済み
 
 ### OPERATIONS PHASE
 
-- [ ] Operations（プレースホルダー）
+- [x] Operations（プレースホルダー）- BookFlow では CI 品質ゲート（CI Frontend）が相当。PR で確認する
 
 ## Current Status
 
-- **Lifecycle Phase**: [INCEPTION/CONSTRUCTION/OPERATIONS]
-- **Current Stage**: [Stage Name]
-- **Next Stage**: [Next stage to execute]
-- **Status**: [In Progress/Complete/Waiting for Approval]
+- **Lifecycle Phase**: OPERATIONS
+- **Current Stage**: AI-DLC ワークフロー完了（コミット・PR 作成へ）
+- **Next Stage**: なし（/commit-push、/create-pr）
+- **Status**: Complete
