@@ -1,40 +1,48 @@
 # Build Instructions
 
+変更は frontend のみ。backend のビルドは対象外（変更なし）。
+
 ## Prerequisites
-- **Build Tool**: backend は Gradle wrapper（Gradle 9.5.1、Java 25）、frontend は pnpm 11.5.0（Next.js 15）
-- **Dependencies**: backend は `build.gradle.kts` の依存。frontend は `pnpm-lock.yaml` の依存
-- **Environment Variables**: frontend は `frontend/.env.local`（`frontend/.env.local.example` から作成）。ビルドと単体テストの実行には、今回の環境でそのファイルが存在していた
-- **System Requirements**: Gradle daemon のメモリが不足すると失敗することがある（案内は ADR-037 のメモリ不足時の記述を参照）
+
+- **Build Tool**: pnpm 11.5（Next.js 15、Turbopack で開発）
+- **Dependencies**: `frontend/package.json` のとおり。今回の変更で依存は追加していない
+- **Environment Variables**: `frontend/.env.local`（`frontend/.env.local.example` からコピー）
+- **System Requirements**: DevContainer（Node.js、PostgreSQL、cognito-local、backend）
 
 ## Build Steps
 
-### 1. backend のビルドとフォーマット
-```bash
-cd backend
-./gradlew spotlessApply     # フォーマットを適用する（ファイルを書き換える）
-./gradlew checkstyleMain    # 静的解析
-./gradlew compileJava compileTestJava
-```
+### 1. Install Dependencies
 
-### 2. frontend のビルドとフォーマット確認
 ```bash
 cd frontend
-pnpm format:check           # 検証のみ。書き換えるには pnpm format
-pnpm lint
-pnpm exec tsc --noEmit
-pnpm build                  # Next.js の本番ビルド
+pnpm install --frozen-lockfile
 ```
 
-### 3. 成功の確認
-- backend：`BUILD SUCCESSFUL`。`checkstyleMain` の警告は 2 件で、どちらも既存の `ReservationRepository` の `findByResource_Id...`（メソッド名の下線）。今回追加したコードに起因する警告はない
-- frontend：`pnpm build` が終了コード 0 で、`/resources` を含む全ルートが出力される
+### 2. Verify Types and Style（ローカルでの確認）
+
+```bash
+cd frontend
+pnpm exec tsc --noEmit   # 型チェック（エラー 0 が期待値）
+pnpm lint                # oxlint（警告 0 が期待値）
+pnpm format:check        # oxfmt（指摘 0 が期待値）
+```
+
+### 3. Production Build（CI が実行する）
+
+```bash
+cd frontend
+pnpm build
+```
+
+- **ローカルでは実行しない。** `pnpm build` は、動作中の `next dev` が使う `.next` を壊し、画面が 500 になる。
+- 本番ビルドは PR 作成後の `CI Frontend`（`pnpm install`、`pnpm lint`、`pnpm format:check`、`pnpm build`、`pnpm test`）が実行する。
 
 ## Troubleshooting
 
-### Gradle が `--offline` で依存を解決できない
-- **Cause**: 依存がローカルのキャッシュにない
-- **Solution**: `--offline` を外して実行する
+### `pnpm format:check` が失敗する
+- **Cause**: 整形されていないファイルがある
+- **Solution**: 対象ファイルに `pnpm exec oxfmt <ファイル>` をかけ、再度 `pnpm format:check` を実行する
 
-### `spotlessApply` で差分が出た
-- **Cause**: google-java-format の整形が、書いたコードと異なる
-- **Solution**: 整形後のファイルをそのまま採用する（今回も、追加したコードが整形された）
+### `pnpm exec tsc --noEmit` が失敗する
+- **Cause**: 型の不整合（API の型は `frontend/src/lib/types/api.ts` の Zod スキーマから導く）
+- **Solution**: エラーのファイルと行を確認し、型を合わせる

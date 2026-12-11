@@ -1,13 +1,9 @@
 # Reverse Engineering Metadata
 
-**Analysis Date**: 2026-12-04T14:50:00Z
+**Analysis Date**: 2026-12-11T13:20:00Z
 **Analyzer**: AI-DLC
 **Workspace**: /workspace
-**Total Files Analyzed**: 約 20（対象課題に関係する backend、frontend、仕様書、設定ファイル。全ファイルの網羅ではない）
-
-## Scope Note
-
-対象課題（リソース一覧の検索・フィルタ追加）に関係する範囲を重点的に調査した。予約・承認・ユーザー関連のコードは、リソース一覧との境界以外は読んでいない。
+**Total Files Analyzed**: 約 150（frontend `src` と `tests`、backend `src`、CI 設定、ビルド設定のうち、本課題に関係する範囲を重点的に確認）
 
 ## Artifacts Generated
 - [x] business-overview.md

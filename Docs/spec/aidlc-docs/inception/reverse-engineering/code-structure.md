@@ -2,57 +2,49 @@
 
 ## Build System
 
-- **Type**: backend は Gradle（Kotlin DSL）、frontend は pnpm
-- **Configuration**: `backend/build.gradle.kts`（Spotless、Checkstyle 付き）、`frontend/package.json`（`oxlint`、`oxfmt`、`vitest`、`playwright`）
+- **Type**: frontend は pnpm（Next.js）、backend は Gradle（Kotlin DSL）
+- **Configuration**: `frontend/package.json`、`frontend/vitest.config.ts`、`backend/build.gradle.kts`
 
 ## Key Classes/Modules
 
-```
-presentation  ResourceController --> ResourceService (application)
-application   ResourceService    --> ResourceRepository, ReservationRepository (domain)
-domain        Resource (entity), ResourceCategory (enum), ResourceRepository (interface)
-presentation  dto/ResourceResponse (record, 9 fields)
+```mermaid
+flowchart TD
+    Page["resources/[id]/page.tsx (Server Component)"]
+    Action["server/actions/resources.ts"]
+    Client["lib/api-client.ts"]
+    Types["lib/types/api.ts (Zod スキーマ)"]
+    Form["reservations/new/ReservationForm.tsx"]
+    NewPage["reservations/new/page.tsx"]
+    Page --> Action
+    Action --> Client
+    Action --> Types
+    NewPage --> Form
 ```
 
-### Existing Files Inventory（本課題で変更の候補になるもの）
+### Existing Files Inventory（本課題に関係するもの）
 
-- `backend/src/main/java/com/example/bookflow/presentation/ResourceController.java` - `GET /api/resources` の入力受付。`keyword` パラメータの追加先
-- `backend/src/main/java/com/example/bookflow/application/ResourceService.java` - ロール別一覧、空き判定、手動ページング。`list` / `listPaginated` / `listWithAvailabilityFilter` / `fetchAllCandidates` が対象
-- `backend/src/main/java/com/example/bookflow/domain/ResourceRepository.java` - 独自の派生クエリ 6 本（ページング付き 3、全件 3）と、`JpaRepository` 標準の `findAll` 2 本（ページング付き、全件）。検索ロジックの追加先
-- `backend/src/main/java/com/example/bookflow/domain/Resource.java` - エンティティ。`name`（length 100）、`description`（TEXT）
-- `backend/src/test/java/com/example/bookflow/application/ResourceServiceTest.java` - Mockito 単体テスト
-- `backend/src/test/java/com/example/bookflow/presentation/ResourceControllerTest.java` - コントローラテスト
-- `frontend/src/app/(authenticated)/resources/page.tsx` - 一覧画面。`SearchParams` に `keyword` を追加する
-- `frontend/src/app/(authenticated)/resources/ResourceFilterForm.tsx` - フィルタフォーム。入力欄の追加先
-- `frontend/src/server/actions/resources.ts` - `listResourcesAction` と `ListResourcesParams`。`keyword` の中継を追加する
-- `frontend/src/components/ui/pagination-nav.tsx` - `query` を引き継いでページ送りする。`keyword` が引き継がれるかの確認対象
-- `frontend/tests/unit/server/actions/` - Server Action のテスト置き場（MSW を使う）
+- `frontend/src/app/(authenticated)/resources/[id]/page.tsx` - リソース詳細。空き照会は今日から 7 日後までをサーバーで取得し、リスト表示する
+- `frontend/src/server/actions/resources.ts` - `getAvailabilityAction(id, from, to)` を含む Server Actions
+- `frontend/src/lib/types/api.ts` - `AvailabilitySlotSchema`（`reservationId` / `startAt` / `endAt`）
+- `frontend/src/app/(authenticated)/reservations/new/page.tsx` - 予約申請ページ。クエリは `resourceId` のみ読む
+- `frontend/src/app/(authenticated)/reservations/new/ReservationForm.tsx` - 申請フォーム。`startAt` / `endAt` は `datetime-local` 入力で、初期値は空文字
+- `frontend/src/components/ui/` - shadcn/ui のコンポーネント（`button`、`card`、`badge`、`dialog`、`select` 等。カレンダー系はない）
+- `frontend/tests/unit/` - Vitest のテスト。MSW のハンドラは `tests/unit/msw/handlers.ts`
+- `backend/.../application/ResourceService.java` - `availability()`（占有予約を取得し期間で絞る）
+- `backend/.../presentation/ResourceController.java` - `GET /api/resources/{id}/availability`
 
 ## Design Patterns
 
-### Controller は薄く、業務ルールは Service
-- **Location**: `ResourceController` / `ResourceService`
-- **Purpose**: 認可と入力検証は Controller、業務ルールは Service に置く
-- **Implementation**: Controller は `from`/`to` の同時指定だけを検証し、残りを Service に渡す
+### Server Actions による BFF
+- **Location**: `frontend/src/server/actions/`
+- **Purpose**: ブラウザからバックエンドを直接呼ばず、トークン付与をサーバー側で行う
+- **Implementation**: `createApiClient(getAccessToken)` で Zod スキーマ検証付きのクライアントを作る
 
-### 派生クエリによる Repository
-- **Location**: `ResourceRepository`
-- **Purpose**: ロールとカテゴリの組み合わせごとにメソッドを定義する
-- **Implementation**: `findByCategoryAndIsActiveTrue(...)` のような Spring Data の命名規則。`@Query` は悲観ロック用の `findByIdForUpdate` のみ
-
-### URL を状態とするフィルタ
-- **Location**: `ResourceFilterForm` と `page.tsx`
-- **Purpose**: フィルタ条件を URL の searchParams に持たせ、Server Component が再取得する
-- **Implementation**: `router.push('/resources?...')`。空の値はパラメータに付けない
+### 入力スキーマの分離
+- **Location**: `frontend/src/lib/schemas/`
+- **Purpose**: `'use server'` ファイルから Zod スキーマを export できない制約への対処
 
 ## Critical Dependencies
 
-### Spring Data JPA
-- **Version**: Spring Boot 4.0.6 の BOM
-- **Usage**: `ResourceRepository`
-- **Purpose**: 永続化。`Specification` を使う場合は `JpaSpecificationExecutor` の追加が必要（現状は未適用）
-
-### zod
-- **Version**: ^3.25.76
-- **Usage**: `ResourceResponseSchema`（`src/lib/types/api.ts`）
-- **Purpose**: API レスポンスの検証
+- **Next.js** 15、**React** 19、**Zod** 3、**React Hook Form** 7、**Zustand** 5（依存に含まれるが `src` での使用はない）
+- カレンダー用ライブラリは未導入

@@ -1,57 +1,54 @@
-# Build and Test Summary
+# Build and Test Summary: calendar-view
 
 ## Build Status
-- **Build Tool**: Gradle 9.5.1（backend）、pnpm と Next.js 15（frontend）
-- **Build Status**: Success（backend の `BUILD SUCCESSFUL`、frontend の `pnpm build` が終了コード 0）
-- **Build Artifacts**: 配布物は作っていない（ローカルでのビルド確認のみ）
+
+- **Build Tool**: pnpm 11.5（Next.js 15）
+- **Build Status**: 本番ビルド（`pnpm build`）はローカルで未実行。動作中の `next dev` を壊すため。`CI Frontend` が PR で実行する
+- **代わりに確認したこと**: 型チェック（`pnpm exec tsc --noEmit`）エラー 0 件、`pnpm lint` 警告 0 件、`pnpm format:check` 指摘 0 件
+- **Build Artifacts**: なし
 
 ## Test Execution Summary
 
 ### Unit Tests
-- **backend**：152 件、失敗 0、エラー 0、スキップ 0（21 スイート）。うち今回追加は 29 件（`ResourceSpecificationsTest` 7、`List_Keyword` 10、`ResourceControllerTest` 12）
-- **frontend**：82 件、失敗 0（10 ファイル）。うち今回追加は 2 件（`resources.test.ts`）
+- **Total Tests**: 155（16 ファイル）。うち今回追加は 61 件
+- **Passed**: 155
+- **Failed**: 0
 - **Coverage**: 未計測
 - **Status**: Pass
-- 既存のテストは、無修正で pass した（`ResourceControllerTest` は元の 21 件、`List_` は元の 4 件のまま）
-
-### Lint と形式
-- `./gradlew spotlessApply`：成功（追加したコードが整形された）
-- `./gradlew checkstyleMain`：成功。警告は 2 件で、既存の `ReservationRepository` のメソッド名のみ
-- `pnpm lint`：終了コード 0
-- `pnpm format:check`：問題なし
-- `pnpm exec tsc --noEmit`：成功
 
 ### Integration Tests
-- backend の `ResourceControllerTest`（H2）：Pass。H2 での `LOWER` と `LIKE ... ESCAPE` は、`description`（`TEXT` 列）への一致も含めて動くことを確認した
-- frontend と実際の backend をつなぐ確認：未実施（手順は `integration-test-instructions.md`）
+- **ブラウザでの手動確認**: 26 ケースを用意し、学習者が確認して「問題ないように見えた」と報告。個別ケースの結果は未記入
+- **既存の E2E（`reservation-request.spec.ts`）**: 未実行（作業コンテナから接続できないため）
+- **Status**: 手動確認は報告ベースで Pass。E2E は未実行
 
 ### Performance Tests
-- N/A。要件にない（部分一致はテーブル全体の走査になるが、想定する件数で支障がないという前提は、実測していない）
+- **Status**: N/A（性能要件なし。データ取得の経路は変更していない）
 
 ### Additional Tests
-- **Contract Tests**: N/A
-- **Security Tests**: N/A（セキュリティ拡張は適用しない設定。`keyword` は SQL にパラメータとして渡し、`%` と `_` はエスケープしている）
-- **E2E Tests（Playwright）**: 未実行
+- **Contract Tests**: N/A（API の変更なし）
+- **Security Tests**: N/A（Security Baseline は適用しない）
+- **E2E Tests**: 上記のとおり未実行
 
-## 確認できていないこと
+## Requirements Coverage
 
-- **PostgreSQL での動作**：テストは H2 で動く。`LOWER` と `LIKE ... ESCAPE` は標準的な SQL だが、PostgreSQL では実行していない
-- **ページ送りでの `keyword` の保持**：画面で確認していない（既存の `PaginationNav` の `buildHref` が `page` 以外のクエリを引き継ぐ実装に依拠）
-
-## 画面の手動確認（2026-12-04）
-
-学習者がブラウザで確認し、ページ送りを除いて完了した（配置、絞り込み、`%` の扱い、空欄での解除、条件の併用、リセット、再読み込み）。D3（フォームを URL の変化で作り直す）もリセットで確認できた。確認の途中で、学習者の指摘によりキーワード欄をフォームの先頭（全幅）に移した（`ResourceFilterForm.tsx` のレイアウトのみ。変更後も `format:check`、`lint`、`tsc`、`pnpm test` 82 件が通った）。
-- **E2E**：既存の Playwright テストは実行していない
-
-## 途中で起きたこと
-
-1 回目の実行で、`ResourceControllerTest` の新しいテスト 1 件が失敗した（`totalElements` が期待 2、実際 3）。原因は実装ではなく、既存の `create_adminWithValidRequest...` が作る「新会議室」が、残ったまま「会議室」に一致したこと。一般的な語と件数の検証の組み合わせが、実行順序に依存していた。件数を検証する 2 件を、専用の語（「第1会議室」）に直し、再実行して全件が pass した。
+| 受入条件 | 確認方法 |
+|---|---|
+| 詳細画面でカレンダー形式の空き状況が表示される | ブラウザ（TC-01）、ユニット（availability-calendar.test.tsx） |
+| 週表示と月表示を切り替えられる | ブラウザ（TC-13）、ユニット |
+| 空き枠のクリックで、予約申請フォームに開始日時が引き渡される | ブラウザ（TC-07、TC-20）、ユニット（reservation-new-page.test.tsx） |
+| 予約済み枠が視覚的に区別されている | ブラウザ（TC-04）、ユニット（「予約済み」の表示） |
+| 表示期間を前後に移動できる | ブラウザ（TC-12、TC-17）、ユニット（calendar.test.ts、resource-detail-page.test.tsx） |
+| 既存 API 以外のバックエンド変更が不要 | `git diff -- backend` が空 |
 
 ## Overall Status
-- **Build**: Success
-- **All Tests**: Pass（backend 152 件、frontend 82 件）
-- **Ready for Operations**: 自動で確認できる範囲では Yes。PostgreSQL と画面の確認は、手動で残っている
+
+- **Build**: 型チェック・lint・整形は成功。本番ビルドは CI で確認する
+- **All Tests**: ユニットは Pass。E2E は未実行
+- **Ready for Operations**: Yes（PR を作り、`CI Frontend` の結果を確認する）
 
 ## Next Steps
-- 手動確認（`integration-test-instructions.md`）を行うか、行わずに進めるかを決める
-- コミットと push、PR の作成（`dev-workflow.md` のステップ 7。base は `learner/CHS-SHIMMURA-NAOKI/main`）。実行前に、あなたに確認する
+
+1. 変更をコミットして push する（`/commit-push`）。仕様更新は、PR の先頭コミットにする
+2. PR を作る（`/create-pr`）。base は自分のトランクブランチ（`learner/<GitHubユーザー名>/main`）
+3. `CI Frontend` を確認し、`@claude pr-review` でレビューを受ける
+4. 余力があれば、手元で `pnpm test:e2e` を実行して、予約申請フォームの回帰を確かめる

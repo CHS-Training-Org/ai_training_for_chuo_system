@@ -1,35 +1,36 @@
 # Business Overview
 
-## Business Context
+## Business Context Diagram
 
-BookFlow は社内の施設・備品（会議室、備品、社用車）を予約するシステムである。利用者は空きを確認して予約を申請し、承認が必要なリソースは承認者が承認または却下する。管理者はリソースとユーザーを管理する。
-
-```
-[MEMBER] --予約申請--> [BookFlow] --承認依頼--> [APPROVER]
-[ADMIN]  --リソース/ユーザー管理--> [BookFlow]
+```mermaid
+flowchart LR
+    Member["一般社員(MEMBER)"]
+    Approver["承認者(APPROVER)"]
+    Admin["管理者(ADMIN)"]
+    BF["BookFlow"]
+    Member -->|"リソース検索・空き確認・予約申請"| BF
+    Approver -->|"予約の承認・却下"| BF
+    Admin -->|"リソース・ユーザー管理"| BF
 ```
 
 ## Business Description
 
-- **Business Description**: 施設・備品の予約と承認を扱う社内向け Web システム。フロントエンド（Next.js、BFF を兼ねる）とバックエンド（Spring Boot の REST API）で構成する。
+- **Business Description**: BookFlow は社内の施設（会議室等）・備品の予約システム。利用者がリソースの空きを確認して予約を申請し、承認が必要なリソースでは承認者が承認・却下する。
 - **Business Transactions**:
-  - リソース一覧と空き確認（UC-02）。カテゴリと期間（`from`/`to`）で絞り込む。**本課題の対象**
-  - リソース詳細と占有スロット照会
-  - リソースの登録、更新、有効/無効切替（ADMIN のみ）
-  - 予約の申請、編集、キャンセル
-  - 予約の承認、却下（APPROVER / ADMIN）
-  - ユーザーと部署の参照（ADMIN はユーザー管理画面）
+  - リソース一覧・検索・空き確認（UC-02）
+  - 予約申請・変更・キャンセル
+  - 予約の承認・却下
+  - リソース・ユーザー管理（ADMIN）
 - **Business Dictionary**:
-  - **リソース**：予約対象の施設・備品。カテゴリは `ROOM` / `EQUIPMENT` / `VEHICLE`
-  - **占有**：`PENDING` または `APPROVED` の予約が時間帯を埋めている状態
-  - **ロール**：`MEMBER` / `APPROVER` / `ADMIN`
+  - **占有スロット（OccupiedSlot）**: `PENDING` または `APPROVED` の予約が占める時間帯。空きスロットの計算はフロントエンドの責務。
+  - **承認フロー**: リソースの `requiresApproval` が true のとき、予約は承認を経て確定する。
 
 ## Component Level Business Descriptions
 
-### backend（Spring Boot）
-- **Purpose**: 業務ルールとデータの永続化を担う REST API
-- **Responsibilities**: 認可（ロール別）、リソース・予約・承認のユースケース、重複予約の判定
+### frontend（Next.js）
+- **Purpose**: 画面（UI）と、バックエンド API への BFF（Server Actions）
+- **Responsibilities**: 認証済みセッションの管理、画面表示、入力検証、バックエンド API の呼び出し
 
-### frontend（Next.js App Router）
-- **Purpose**: 画面表示と、バックエンド API を呼ぶ Server Actions（BFF 層）
-- **Responsibilities**: 一覧・詳細・申請フォームの表示、URL の searchParams によるフィルタ状態の保持
+### backend（Spring Boot）
+- **Purpose**: 業務ルールとデータ永続化を担う REST API
+- **Responsibilities**: 認可（JWT・ロール）、予約の重複判定、承認フロー、リソース・ユーザー管理

@@ -1,76 +1,28 @@
 # Requirement Verification Questions
 
-要求シート（`docs-next/docs/spec/enhancements/beginner/resource-list-filter.md`）が決めていない点への確認事項。学習者の指示「要件を満たしていれば良いので、要件を満たすものを採用してください」に基づき、要件と受入条件を満たす最小の選択肢を採用した。
+BookFlow では質問を `AskUserQuestion` で行うため、質問と回答をここに記録する。
 
-## Question 1
-キーワードに `%` や `_` が含まれる場合の扱い。
+## 機能要件
 
-A) 文字として検索する（エスケープする）
+### Q1. 既存の空き状況リストの扱い（RSV-05）
+- **回答**: カレンダーの下に残す（共存）
 
-B) ワイルドカードのまま渡す
+### Q2. カレンダーの実装方法
+- **回答**: shadcn/ui と Tailwind で自作する（外部ライブラリは導入しない）
 
-X) Other
+### Q3. 表示期間の変更の仕組み（RSV-04）
+- **回答**: URL のクエリで持つ（Server Component がサーバーで再取得する）
 
-[Answer]: A（受入条件「キーワードを含む結果のみが表示される」を満たすため）
+### Q4. 月表示で日付セルをクリックしたときの動作（RSV-03）
+- **回答**: その日の週表示に切り替える
 
-## Question 2
-キーワードの空白の扱い。
+### Q5. 週表示の空き枠の粒度と、フォームへ渡す値（RSV-03）
+- **回答**: 1 時間単位。開始と終了を渡す（終了は開始の 1 時間後）。表示する時間帯は 0:00 から 24:00
 
-A) 前後の空白を除去し、全体を 1 つの部分一致にする。空白だけは未指定と同じ
+## 拡張機能の採否
 
-B) 空白で区切った複数語の AND 検索
-
-X) Other
-
-[Answer]: A（受入条件「空にして絞り込むと条件が解除される」と RES-01 の「部分一致」に沿うため）
-
-## Question 3
-キーワードの長さの上限。
-
-A) 設けない
-
-B) 設ける（100 文字、超過は 400）
-
-X) Other
-
-[Answer]: A（要件にないため）
-
-## Question 4
-検索ロジックの実装方式。
-
-A) JPA の Specification
-
-B) `@Query` のカスタム JPQL
-
-X) Other
-
-[Answer]: A（要件はどちらでも満たせる。Repository のメソッド増加を避けられるため。Workflow Planning で再確認できる）
-
-## Question: Security Extensions
-セキュリティ拡張のルールを適用するか。
-
-A) 適用する
-
-B) 適用しない
-
-[Answer]: B（要件にないため。キーワードは SQL にパラメータとして渡し、文字列連結はしない）
-
-## Question: Resiliency Extensions
-レジリエンス拡張のルールを適用するか。
-
-A) 適用する
-
-B) 適用しない
-
-[Answer]: B（要件にないため）
-
-## Question: Property-Based Testing Extension
-プロパティベーステスト拡張のルールを適用するか。
-
-A) 適用する
-
-B) 一部適用する
-
-C) 適用しない
-
-[Answer]: C（要件にないため）
+| 拡張機能 | 回答 |
+|---|---|
+| Security Baseline | 適用しない |
+| Resiliency Baseline | 適用しない |
+| Property-Based Testing | 適用しない |
