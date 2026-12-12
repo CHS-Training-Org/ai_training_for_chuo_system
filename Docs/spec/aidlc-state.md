@@ -6,23 +6,23 @@ tags:
   - ai-dlc
   - state
   - tracking
-timestamp: 2026-08-29
+timestamp: 2026-11-07
 ---
 
 # AI-DLC State Tracking
 
 > このファイルは AI-DLC エンジン（`.claude/skills/aidlc/SKILL.md`、`/aidlc` スキル）が管理する進捗トラッカー。
 > 上流の `aidlc-docs/aidlc-state.md` に相当（BookFlow 翻案：`Docs/spec/aidlc-state.md`）。
-> エンジン動作中は自動更新される。新規プロジェクト開始前にこのテンプレートをリセットして使う。
+> エンジン動作中は自動更新される。前の作業の記録が残っている状態で `/aidlc` を起動すると、Pre-flight が確認したうえでこのテンプレート（`.claude/skills/aidlc/templates/aidlc-state.md`）に初期化する。
 
 ## Project Information
 
-- **Project Type**: Brownfield
-- **Start Date**: 2026-12-06T05:50:17+00:00
-- **Current Stage**: CONSTRUCTION - Build and Test
-- **Target Branch**: feature/CHS-OGUMA-REN/23-resource-list-filter-aidlc
-- **Target Enhancement Sheet**: docs-next/docs/spec/enhancements/beginner/resource-list-filter.md
+- **Project Type**: [Greenfield/Brownfield]
+- **Start Date**: [ISO 8601 timestamp]
+- **Current Stage**: [INCEPTION - Workspace Detection]
 - **Workspace Root**: /workspace
+- **Target Branch**: [feature/<GitHubユーザー名>/<issue番号>-<short-desc>]
+- **Target Enhancement Sheet**: [docs-next/docs/spec/enhancements/<難易度>/<short-desc>.md、または なし]
 
 ## Code Location Rules
 
@@ -34,43 +34,38 @@ timestamp: 2026-08-29
 
 | Extension | Enabled | Decided At |
 |---|---|---|
-| Security Baseline | No | Requirements Analysis |
-| Resiliency Baseline | No | Requirements Analysis |
-| Property-Based Testing | No | Requirements Analysis |
+| Security Baseline | — | — |
+| Resiliency Baseline | — | — |
+| Property-Based Testing | — | — |
 
 ## Stage Progress
 
 ### INCEPTION PHASE
 
-- [x] Workspace Detection
-- [x] Reverse Engineering（Brownfield の場合）
-- [x] Requirements Analysis
-- [x] User Stories（条件付き）- SKIP
-- [x] Workflow Planning
-- [x] Application Design（条件付き）- SKIP
-- [x] Units Generation（条件付き）- SKIP
+- [ ] Workspace Detection
+- [ ] Reverse Engineering（Brownfield の場合）
+- [ ] Requirements Analysis
+- [ ] User Stories（条件付き）
+- [ ] Workflow Planning
+- [ ] Application Design（条件付き）
+- [ ] Units Generation（条件付き）
 
 ### CONSTRUCTION PHASE
 
-- [x] Functional Design（条件付き、ユニット別）- SKIP
-- [x] NFR Requirements（条件付き、ユニット別）- SKIP
-- [x] NFR Design（条件付き、ユニット別）- SKIP
-- [x] Infrastructure Design（条件付き、ユニット別）- SKIP
-- [x] Code Generation（必須、ユニット別）
-- [x] Build and Test（必須）
+- [ ] Functional Design（条件付き、ユニット別）
+- [ ] NFR Requirements（条件付き、ユニット別）
+- [ ] NFR Design（条件付き、ユニット別）
+- [ ] Infrastructure Design（条件付き、ユニット別）
+- [ ] Code Generation（必須、ユニット別）
+- [ ] Build and Test（必須）
 
 ### OPERATIONS PHASE
 
-- [x] Operations（プレースホルダー。BookFlow では CI が相当）
+- [ ] Operations（プレースホルダー）
 
 ## Current Status
 
-- **Lifecycle Phase**: OPERATIONS
-- **Current Stage**: Operations（プレースホルダー）
-- **Next Stage**: なし（コミット・PR・CI）
-- **Status**: Complete
-
-## Reverse Engineering Status
-
-- [x] Reverse Engineering - Completed on 2026-12-06T05:50:17+00:00
-- **Artifacts Location**: Docs/spec/aidlc-docs/inception/reverse-engineering/
+- **Lifecycle Phase**: [INCEPTION/CONSTRUCTION/OPERATIONS]
+- **Current Stage**: [Stage Name]
+- **Next Stage**: [Next stage to execute]
+- **Status**: [In Progress/Complete/Waiting for Approval]
