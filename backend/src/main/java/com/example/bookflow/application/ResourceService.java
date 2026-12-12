@@ -7,6 +7,7 @@ import com.example.bookflow.domain.ReservationStatus;
 import com.example.bookflow.domain.Resource;
 import com.example.bookflow.domain.ResourceCategory;
 import com.example.bookflow.domain.ResourceRepository;
+import com.example.bookflow.domain.ResourceSpecifications;
 import com.example.bookflow.presentation.dto.CreateResourceRequest;
 import com.example.bookflow.presentation.dto.OccupiedSlot;
 import com.example.bookflow.presentation.dto.ResourceResponse;
@@ -20,6 +21,7 @@ import java.util.stream.Collectors;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -57,10 +59,10 @@ public class ResourceService {
   // ---------------------------------------------------------------------------
 
   /**
-   * リソース一覧を返す。
+   * リソース一覧を返す（キーワード指定なし）。
    *
-   * <p>ADMIN は {@code is_active = false} のリソースも含む。 {@code from} / {@code to} を指定した場合は、当該時間帯に {@code
-   * PENDING} / {@code APPROVED} の予約が存在するリソースを除外する（Java 側で重複判定）。
+   * <p>{@link #list(ResourceCategory, String, LocalDateTime, LocalDateTime, boolean, Pageable)} を
+   * {@code keyword = null} で呼ぶ。
    *
    * @param category カテゴリフィルタ（null の場合は全カテゴリ）
    * @param from 空き確認の開始日時（null の場合はフィルタしない）
@@ -76,15 +78,77 @@ public class ResourceService {
       LocalDateTime to,
       boolean isAdmin,
       Pageable pageable) {
+    return list(category, null, from, to, isAdmin, pageable);
+  }
+
+  /**
+   * リソース一覧を返す。
+   *
+   * <p>ADMIN は {@code is_active = false} のリソースも含む。 {@code keyword}
+   * を指定した場合は、名称または説明への部分一致（大文字・小文字を区別しない）で 絞り込む。 {@code from} / {@code to} を指定した場合は、当該時間帯に {@code
+   * PENDING} / {@code APPROVED} の予約が存在するリソースを除外する（Java 側で重複判定）。 各条件は AND で組み合わせる。
+   *
+   * @param category カテゴリフィルタ（null の場合は全カテゴリ）
+   * @param keyword キーワード（null・空・空白のみの場合はフィルタしない。前後の空白は除去する）
+   * @param from 空き確認の開始日時（null の場合はフィルタしない）
+   * @param to 空き確認の終了日時（null の場合はフィルタしない）
+   * @param isAdmin ADMIN ロールであれば inactive を含む
+   * @param pageable ページネーション
+   * @return {@link ResourceResponse} のページ
+   */
+  @Transactional(readOnly = true)
+  public Page<ResourceResponse> list(
+      ResourceCategory category,
+      String keyword,
+      LocalDateTime from,
+      LocalDateTime to,
+      boolean isAdmin,
+      Pageable pageable) {
+    String normalizedKeyword = normalizeKeyword(keyword);
     if (from != null && to != null) {
-      return listWithAvailabilityFilter(category, from, to, isAdmin, pageable);
+      return listWithAvailabilityFilter(category, normalizedKeyword, from, to, isAdmin, pageable);
     }
-    return listPaginated(category, isAdmin, pageable);
+    return listPaginated(category, normalizedKeyword, isAdmin, pageable);
+  }
+
+  /** キーワードの前後の空白を除去する。空・空白のみは null（フィルタなし）にする。 */
+  private static String normalizeKeyword(String keyword) {
+    if (keyword == null) {
+      return null;
+    }
+    // strip() は全角スペースも除去する（フロントエンドの trim() と挙動をそろえる）
+    String stripped = keyword.strip();
+    return stripped.isEmpty() ? null : stripped;
+  }
+
+  /**
+   * キーワード指定時の検索条件を組み立てる（キーワード・カテゴリ・有効フラグの AND）。
+   *
+   * @param category カテゴリ（null の場合は条件に含めない）
+   * @param keyword 正規化済みのキーワード（空でないこと）
+   * @param isAdmin ADMIN でなければ有効リソースのみに絞る
+   * @return キーワード・（非 ADMIN なら）有効フラグ・（指定があれば）カテゴリを AND で合成した検索条件
+   */
+  private static Specification<Resource> keywordSpec(
+      ResourceCategory category, String keyword, boolean isAdmin) {
+    Specification<Resource> spec = ResourceSpecifications.keywordContains(keyword);
+    if (!isAdmin) {
+      spec = spec.and(ResourceSpecifications.isActive());
+    }
+    if (category != null) {
+      spec = spec.and(ResourceSpecifications.categoryEquals(category));
+    }
+    return spec;
   }
 
   /** from/to 指定なし：通常ページネーション。 */
   private Page<ResourceResponse> listPaginated(
-      ResourceCategory category, boolean isAdmin, Pageable pageable) {
+      ResourceCategory category, String keyword, boolean isAdmin, Pageable pageable) {
+    if (keyword != null) {
+      return resourceRepository
+          .findAll(keywordSpec(category, keyword, isAdmin), pageable)
+          .map(ResourceResponse::from);
+    }
     Page<Resource> page;
     if (isAdmin) {
       page =
@@ -107,12 +171,13 @@ public class ResourceService {
    */
   private Page<ResourceResponse> listWithAvailabilityFilter(
       ResourceCategory category,
+      String keyword,
       LocalDateTime from,
       LocalDateTime to,
       boolean isAdmin,
       Pageable pageable) {
     // 1. 候補リソースを全取得（ページネーション前）
-    List<Resource> candidates = fetchAllCandidates(category, isAdmin);
+    List<Resource> candidates = fetchAllCandidates(category, keyword, isAdmin);
 
     // 2. 候補のうち占有済み予約があるリソース ID を特定（1 クエリ）
     List<UUID> candidateIds = candidates.stream().map(Resource::getId).toList();
@@ -138,7 +203,11 @@ public class ResourceService {
     return new PageImpl<>(content, pageable, total);
   }
 
-  private List<Resource> fetchAllCandidates(ResourceCategory category, boolean isAdmin) {
+  private List<Resource> fetchAllCandidates(
+      ResourceCategory category, String keyword, boolean isAdmin) {
+    if (keyword != null) {
+      return resourceRepository.findAll(keywordSpec(category, keyword, isAdmin));
+    }
     if (isAdmin) {
       return category != null
           ? resourceRepository.findByCategory(category)
