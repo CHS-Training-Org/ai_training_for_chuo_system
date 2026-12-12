@@ -10,7 +10,7 @@ audience: 学習者・運営者
 references:
   - ./requirements.md
   - ./er-diagram.md
-last_updated: '2026-12-06T00:00:00+09:00'
+last_updated: '2026-12-12T00:00:00+09:00'
 ---
 
 # REST API 仕様書
@@ -25,7 +25,7 @@ last_updated: '2026-12-06T00:00:00+09:00'
 | リソース命名 | `/api/<複数形>` の REST 命名規則（例：`/api/resources`・`/api/reservations`） |
 | バージョニング | バージョニングなし（URL パスに `/v1` 等を含めない） |
 | 認証方式 | Bearer JWT（Cognito 発行）。詳細は[§共通 認証方式](#auth-method)を参照 |
-| レスポンス形式 | JSON（`Content-Type: application/json`） |
+| レスポンス形式 | JSON（`Content-Type: application/json`）。ただし帳票出力は CSV（`Content-Type: text/csv`） |
 | 日時フォーマット | ISO 8601 ローカル日時・オフセットなし（詳細は[§共通 日時フォーマット](#datetime-format)） |
 | エラー形式 | 全エラーを共通フォーマット `{ "code", "message" }` で返却（詳細は[§共通 共通エラーレスポンス](#common-error)） |
 
@@ -188,6 +188,12 @@ Spring Data の `Page<T>` をそのまま JSON 化して返却する。
 | GET | `/api/approvals/pending` | 承認待ち一覧 | APPROVER / ADMIN |
 | POST | `/api/approvals/{stepId}/approve` | 承認（`stepId` = `approval_steps.id`） | APPROVER / ADMIN |
 | POST | `/api/approvals/{stepId}/reject` | 却下（`stepId` = `approval_steps.id`） | APPROVER / ADMIN |
+
+### 帳票出力
+
+| メソッド | パス | 概要 | 権限 |
+|--------|------|------|------|
+| GET | `/api/reports/reservations/csv` | 予約一覧の CSV ダウンロード | ADMIN |
 
 ---
 
@@ -831,6 +837,75 @@ Content-Type: application/json
 ![承認・却下シーケンス図](/diagrams/spec/api-spec-approval.drawio)
 
 > **[1]** `SELECT 1 FROM reservations WHERE resource_id = ? AND status IN ('PENDING','APPROVED') AND start_at < endAt AND end_at > startAt AND id != reservationId`
+
+---
+
+## §帳票出力
+
+### `GET /api/reports/reservations/csv`（予約一覧の CSV ダウンロード、ADMIN） {#get-api-reports-reservations-csv}
+
+期間とステータスで絞り込んだ予約一覧を CSV ファイルとして返す。ページネーションは行わず、条件に合う全件を出力する。
+
+#### リクエスト
+
+```http
+GET /api/reports/reservations/csv?from=2026-12-01&to=2026-12-31&status=PENDING&status=APPROVED
+Authorization: Bearer <JWT>
+```
+
+#### クエリパラメータ
+
+| パラメータ | 型 | 必須 | 説明 |
+|------------|-----|------|------|
+| `from` | date（`yyyy-MM-dd`） | ❌ | 開始日時の下限。その日の 00:00 以上を対象にする |
+| `to` | date（`yyyy-MM-dd`） | ❌ | 開始日時の上限。その日の終わりまでを含む（翌日 00:00 未満） |
+| `status` | string（複数指定可） | ❌ | `DRAFT` / `PENDING` / `APPROVED` / `REJECTED` / `CANCELLED`。未指定なら全ステータス |
+
+絞り込みの基準は予約の開始日時（`start_at`）である。`from` と `to` は片方だけの指定もできる。
+
+#### レスポンス（200 OK）
+
+```http
+HTTP/1.1 200 OK
+Content-Type: text/csv; charset=UTF-8
+Content-Disposition: attachment; filename="reservations_20261212.csv"
+```
+
+本文は UTF-8 で、先頭に BOM（`EF BB BF`）を付ける。区切りはカンマ、改行は CRLF とする。該当する予約が 0 件でも、ヘッダ行のみの CSV を 200 で返す。
+
+```csv
+予約ID,リソース名,申請者名,開始日時,終了日時,目的,承認状態
+550e8400-e29b-41d4-a716-446655440100,会議室A,山田 太郎,2026-12-15 10:00,2026-12-15 11:00,週次定例,承認済み
+```
+
+**CSV の列定義**
+
+| 列 | ヘッダ | 値 |
+|----|--------|----|
+| 1 | 予約ID | 予約 ID（UUID） |
+| 2 | リソース名 | `resources.name` |
+| 3 | 申請者名 | `users.name` |
+| 4 | 開始日時 | `yyyy-MM-dd HH:mm` |
+| 5 | 終了日時 | `yyyy-MM-dd HH:mm` |
+| 6 | 目的 | `reservations.purpose` |
+| 7 | 承認状態 | ドラフト / 承認待ち / 承認済み / 却下 / キャンセル済み |
+
+行は開始日時の昇順に並べ、同じ開始日時なら予約 ID の昇順とする。
+
+**エスケープ規則**
+
+- 値にカンマ・ダブルクォート・改行を含む場合は、値全体をダブルクォートで囲み、内部のダブルクォートは 2 つ重ねる（RFC 4180）。
+- 値が `=` `+` `-` `@` TAB CR のいずれかで始まる場合は、数式として実行されないよう先頭に `'` を付ける。
+
+#### エラー
+
+| HTTP | `code` | 条件 |
+|------|--------|------|
+| 400 | `VALIDATION_ERROR` | `from` が `to` より後、`from` / `to` が `yyyy-MM-dd` でない、`status` が不正な値 |
+| 401 | `UNAUTHORIZED` | JWT なし・不正・期限切れ |
+| 403 | `FORBIDDEN` | ADMIN 以外のロール |
+
+エラー時のレスポンスは CSV ではなく、[共通エラーレスポンス](#common-error)の JSON とする。
 
 ---
 
