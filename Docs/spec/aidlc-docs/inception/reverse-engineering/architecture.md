@@ -1,53 +1,32 @@
 # System Architecture
 
 ## System Overview
-
-Next.js 15（App Router）が UI と BFF（Server Actions）を担い、Spring Boot 4 の REST API を呼ぶ 2 層構成。バックエンドは domain / application / presentation / infrastructure の 4 レイヤー。
+Next.js（BFF + UI）が Server Actions 経由で Spring Boot の REST API（`/api/*`）を呼ぶ。バックエンドは 4 レイヤー（presentation / application / domain / infrastructure）、DB は PostgreSQL（Flyway で管理）。
 
 ## Architecture Diagram
-
-```text
-Browser
-  |
-  v
-Next.js (app/ ページ = Server Component)
-  |  searchParams
-  v
-server/actions/*.ts  (BFF, zod 検証, api-client)
-  |  HTTP + JWT
-  v
-presentation (Controller / dto)
-  |
-  v
-application (Service)
-  |
-  v
-domain (Entity / Repository IF) --> Spring Data JPA --> PostgreSQL
+```
++----------+     +------------------+     +----------------+     +------------+
+| Browser  | --> | Next.js (BFF/UI) | --> | Spring Boot    | --> | PostgreSQL |
++----------+     | Server Actions   |     | /api/* (JWT)   |     +------------+
+                 +------------------+     +----------------+
 ```
 
 ## Component Descriptions
-
-### frontend/src/app/(authenticated)/resources
-- **Purpose**: リソース一覧画面。`page.tsx` が searchParams を受けて `listResourcesAction` を呼び、`ResourceFilterForm.tsx`（Client Component）が URL パラメータを更新する。
-- **Dependencies**: server/actions/resources.ts、components/ui/*
+### backend
+- **Purpose**: REST API。JWT を OAuth2 Resource Server で検証し、`custom:role` を `ROLE_*` に変換する
+- **Dependencies**: PostgreSQL、cognito-local（JWK）
 - **Type**: Application
-
-### backend ResourceController / ResourceService / ResourceRepository
-- **Purpose**: `GET /api/resources` ほかリソース API。
-- **Responsibilities**: ロール別一覧（ADMIN は inactive 含む）、カテゴリ絞り込み、from/to の空きフィルタ（Java 側で重複判定、手動ページネーション）。
+### frontend
+- **Purpose**: 画面と BFF。`createApiClient(getAccessToken)` が JWT を付与して backend を呼ぶ
 - **Type**: Application
 
 ## Data Flow
-
-一覧表示: ブラウザ → `/resources?category&from&to&page` → `listResourcesAction` → `GET /api/resources` → `ResourceService.list` → `ResourceRepository`。
-from/to 指定時は候補を全件取得 → 占有予約を 1 クエリで取得 → Java で除外 → 手動ページネーション。未指定時は Repository のページネーションを使う。
+予約一覧: 画面 -> `listReservationsAction` -> `GET /api/reservations` -> `ReservationService.list`（ADMIN は全件、それ以外は本人分）-> `ReservationRepository.find*Fetch`
 
 ## Integration Points
-
 - **External APIs**: なし
-- **Databases**: PostgreSQL（本番）、H2（テスト）
-- **Third-party Services**: Cognito（認証）
+- **Databases**: PostgreSQL（`reservations` ほか）
+- **Third-party Services**: Cognito（ローカルは cognito-local）
 
 ## Infrastructure Components
-
-- Docker Compose（`.devcontainer/docker-compose.yml`）。CDK / Terraform なし。
+- **Deployment Model**: DevContainer + Docker Compose

@@ -6,23 +6,23 @@ tags:
   - ai-dlc
   - state
   - tracking
-timestamp: 2026-08-29
+timestamp: 2026-11-07
 ---
 
 # AI-DLC State Tracking
 
 > このファイルは AI-DLC エンジン（`.claude/skills/aidlc/SKILL.md`、`/aidlc` スキル）が管理する進捗トラッカー。
 > 上流の `aidlc-docs/aidlc-state.md` に相当（BookFlow 翻案：`Docs/spec/aidlc-state.md`）。
-> エンジン動作中は自動更新される。新規プロジェクト開始前にこのテンプレートをリセットして使う。
+> エンジン動作中は自動更新される。前の作業の記録が残っている状態で `/aidlc` を起動すると、Pre-flight が確認したうえでこのテンプレート（`.claude/skills/aidlc/templates/aidlc-state.md`）に初期化する。
 
 ## Project Information
 
 - **Project Type**: Brownfield
-- **Start Date**: 2026-12-06T05:50:17+00:00
-- **Current Stage**: CONSTRUCTION - Build and Test
-- **Target Branch**: feature/CHS-OGUMA-REN/23-resource-list-filter-aidlc
-- **Target Enhancement Sheet**: docs-next/docs/spec/enhancements/beginner/resource-list-filter.md
+- **Start Date**: 2026-12-12
+- **Current Stage**: OPERATIONS（CI 品質ゲート待ち）
 - **Workspace Root**: /workspace
+- **Target Branch**: feature/CHS-OGUMA-REN/29-csv-export
+- **Target Enhancement Sheet**: docs-next/docs/spec/enhancements/intermediate/csv-export.md
 
 ## Code Location Rules
 
@@ -45,32 +45,27 @@ timestamp: 2026-08-29
 - [x] Workspace Detection
 - [x] Reverse Engineering（Brownfield の場合）
 - [x] Requirements Analysis
-- [x] User Stories（条件付き）- SKIP
+- [ ] User Stories（条件付き）
 - [x] Workflow Planning
-- [x] Application Design（条件付き）- SKIP
-- [x] Units Generation（条件付き）- SKIP
+- [x] Application Design（条件付き）
+- [ ] Units Generation（条件付き）
 
 ### CONSTRUCTION PHASE
 
-- [x] Functional Design（条件付き、ユニット別）- SKIP
-- [x] NFR Requirements（条件付き、ユニット別）- SKIP
-- [x] NFR Design（条件付き、ユニット別）- SKIP
-- [x] Infrastructure Design（条件付き、ユニット別）- SKIP
+- [x] Functional Design（条件付き、ユニット別）
+- [ ] NFR Requirements（条件付き、ユニット別）
+- [ ] NFR Design（条件付き、ユニット別）
+- [ ] Infrastructure Design（条件付き、ユニット別）
 - [x] Code Generation（必須、ユニット別）
 - [x] Build and Test（必須）
 
 ### OPERATIONS PHASE
 
-- [x] Operations（プレースホルダー。BookFlow では CI が相当）
+- [x] Operations（プレースホルダー。CI 品質ゲートで運用）
 
 ## Current Status
 
 - **Lifecycle Phase**: OPERATIONS
-- **Current Stage**: Operations（プレースホルダー）
-- **Next Stage**: なし（コミット・PR・CI）
+- **Current Stage**: Operations（CI は PR 作成後に実行）
+- **Next Stage**: なし（PR 作成、AI レビュー、マージ）
 - **Status**: Complete
-
-## Reverse Engineering Status
-
-- [x] Reverse Engineering - Completed on 2026-12-06T05:50:17+00:00
-- **Artifacts Location**: Docs/spec/aidlc-docs/inception/reverse-engineering/

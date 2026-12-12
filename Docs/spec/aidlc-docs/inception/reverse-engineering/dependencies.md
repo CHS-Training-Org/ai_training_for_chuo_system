@@ -1,14 +1,8 @@
 # Dependencies
 
 ## Internal Dependencies
-
-```text
-frontend --HTTP(JWT)--> backend --JPA--> PostgreSQL
-```
-
-### frontend depends on backend
-- **Type**: Runtime
-- **Reason**: BFF の Server Actions が `/api/...` を呼ぶ。レスポンス形は `lib/types/api.ts` の Zod スキーマと手動で整合させる
+frontend -> backend（REST）。backend: presentation -> application -> domain <- infrastructure
 
 ## External Dependencies
-バージョンは `backend/build.gradle.kts` と `frontend/package.json` を参照。ライセンスは未調査。
+- CSV ライブラリ（opencsv 等）は `backend/build.gradle.kts` に無い。追加の要否は設計で決める
+- Spring Web（`StreamingResponseBody` / `ResponseEntity` が利用可能）

@@ -2,24 +2,21 @@
 
 ## Run Unit Tests
 
+### 1. Execute All Unit Tests
 ```bash
 cd backend && ./gradlew test
-cd frontend && pnpm lint && pnpm format:check && pnpm test
+cd frontend && pnpm test
+# このユニットのテストだけ
+cd backend && ./gradlew test --tests "*CsvWriterTest" --tests "*ReportServiceTest" --tests "*ReservationStatusLabelTest"
+cd frontend && pnpm test csv-report api-client-raw reservations-csv-route ReservationCsvForm nav-items
 ```
 
-特定のクラスだけ流すとき:
+### 2. Review Test Results
+- **Expected**: backend 182 件、frontend 115 件。失敗 0
+- **Unit tests（このユニット）**: `CsvWriterTest`（17）、`ReportServiceTest`（9）、`ReservationStatusLabelTest`（1）、`csv-report.test.ts`（9）、`api-client-raw.test.ts`（3）、`reservations-csv-route.test.ts`（6）、`ReservationCsvForm.test.tsx`（6）、`nav-items.test.ts`（更新）
+- **Test Report Location**: `backend/build/reports/tests/test/index.html`、`backend/build/test-results/test/`
 
-```bash
-cd backend && ./gradlew test --tests "*ResourceServiceTest" --tests "*ResourceControllerTest" --tests "*ResourceSpecificationsTest"
-cd frontend && pnpm test resources
-```
-
-## Review Test Results
-- **Expected**: Backend 139 件 pass、Frontend 82 件 pass、いずれも 0 failures
-- **Test Report Location**: `backend/build/test-results/test/`、`backend/build/reports/tests/test/index.html`
-
-## 追加したテスト
-- `ResourceServiceTest`: keyword 未指定・空白のみは既存経路、keyword 指定は Specification 経路、from/to 併用
-- `ResourceControllerTest`（H2 の実クエリ）: 大文字小文字、名称・説明への一致、trim、空白のみ、`%` と `_` のリテラル扱い、カテゴリと AND、非 ADMIN の inactive 除外と ADMIN の表示、from/to 併用
-- `ResourceSpecificationsTest`: `escapeLike`
-- `resources.test.ts`: keyword の付与と非付与
+### 3. Fix Failing Tests
+1. 出力（上記のレポート、または `pnpm test` の差分）で失敗したケースを特定する
+2. 期待値が仕様（`api-spec.md` §帳票出力、機能設計の business-rules）と合っているかを先に確かめる
+3. コードを直して再実行する

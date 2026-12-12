@@ -1,19 +1,18 @@
 # Code Quality Assessment
 
 ## Test Coverage
-- **Overall**: Fair（カバレッジ率は未計測）
-- **Unit Tests**: リソース関連は Service 17 件・Controller 21 件、FE は Server Action のテストあり
-- **Integration Tests**: Controller テスト（MockMvc 相当）、Playwright E2E（予約申請のみ）
+- **Overall**: Fair。Service と Controller にテストがある
+- **Unit Tests**: あり（Mockito）
+- **Integration Tests**: Controller テスト（`BaseControllerTest`）
 
 ## Code Quality Indicators
-- **Linting**: Configured（Spotless / Checkstyle / oxlint / oxfmt）
-- **Code Style**: Consistent
-- **Documentation**: Good（Javadoc・日本語コメント）
+- **Linting**: Spotless + Checkstyle（BE）、oxlint + oxfmt（FE）
+- **Code Style**: 日本語 Javadoc で一貫
+- **Documentation**: 良好
 
 ## Technical Debt
-- from/to 指定時は全候補を取得し Java でフィルタ・手動ページネーションしている。keyword を足すと、この経路にも絞り込みを適用する必要がある
-- Repository がページあり・なしの 2 系統の派生クエリを持つため、条件を足すとメソッドが組み合わせ的に増える（Specification 等の検討余地）
+- 管理者向けの認可が Service 内の Role 比較と画面ガードに分散。`/api/reports/*` では `@PreAuthorize("hasRole('ADMIN')")` が使える（`@EnableMethodSecurity` 有効）
+- `api-client.ts` は JSON 前提で、CSV（テキスト / バイナリ）取得の経路が無い
 
 ## Patterns and Anti-patterns
-- **Good Patterns**: 4 レイヤー、DTO 分離、Spec-first
-- **Anti-patterns**: 上記の派生クエリの組み合わせ爆発
+- Good: 4 レイヤー厳守、DTO の `from` ファクトリ

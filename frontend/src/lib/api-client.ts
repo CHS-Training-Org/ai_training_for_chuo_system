@@ -180,6 +180,18 @@ export function createApiClient(getToken: TokenGetter = async () => null) {
   }
 
   /**
+   * GET → 生の Response を返す（CSV などバイナリ・テキスト本文をそのまま中継する用途）。
+   *
+   * 非 2xx は他のメソッドと同じく ApiClientError をスローする。本文のパースと検証は呼び出し側が行う。
+   */
+  async function getRaw(
+    path: string,
+    params?: Record<string, string | string[]>,
+  ): Promise<Response> {
+    return request("GET", path, { params });
+  }
+
+  /**
    * POST/PUT → レスポンスボディを Zod スキーマで検証して返す。
    */
   async function post<S extends ZodTypeAny>(
@@ -219,7 +231,7 @@ export function createApiClient(getToken: TokenGetter = async () => null) {
     await request("POST", path, { body });
   }
 
-  return { get, getPaginated, getArray, post, put, patch, postEmpty };
+  return { get, getPaginated, getArray, getRaw, post, put, patch, postEmpty };
 }
 
 /**

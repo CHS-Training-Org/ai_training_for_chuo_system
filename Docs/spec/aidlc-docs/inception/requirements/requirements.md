@@ -1,59 +1,50 @@
-# Requirements
+# Requirements: CSV 帳票出力（UC-09）
 
-## Intent Analysis Summary
+## Intent Analysis
+- **User Request**: 管理者が予約一覧を CSV でダウンロードできる機能を追加する（STEP-05、Issue #29）
+- **根拠**: `docs-next/docs/spec/enhancements/intermediate/csv-export.md`（RPT-01〜05・受入条件）
+- **Request Type**: New Feature（Enhancement）
+- **Scope Estimate**: Multiple Components（backend と frontend、spec 3 ファイル）
+- **Complexity Estimate**: Moderate
+- **Requirements Depth**: Standard
 
-- **User Request**: resource-list-filter の課題を AI-DLC で進めて（STEP-04。Issue #23）
-- **Request Type**: Enhancement
-- **Scope Estimate**: Multiple Components（backend と frontend、仕様 2 ファイル）
-- **Complexity Estimate**: Simple〜Moderate
-- **Requirements Depth**: Standard（シートの要件が明確。未確定点は質問で解消済み）
-- **Source**: `docs-next/docs/spec/enhancements/beginner/resource-list-filter.md`（RES-01〜04 と受入条件）
+## 確認済みの判断（AskUserQuestion の回答）
+| # | 論点 | 決定 |
+|---|------|------|
+| 1 | 期間の基準 | `start_at` が `from` 以上 `to` 以下。未指定は全期間 |
+| 2 | 出力範囲 | 予約一覧のみ。利用実績の CSV は扱わない（別課題と重なるため） |
+| 3 | ボタンの場所 | 新規画面 `/admin/reservations`（ADMIN のみ）。絞り込みフォームとボタンを置く |
+| 4 | 拡張ルール | Security Baseline / Resiliency Baseline / Property-Based Testing はいずれも適用しない |
 
 ## Functional Requirements
-
-| # | 要件 | 出典 |
-|---|------|------|
-| FR-1 | `GET /api/resources` に任意のクエリパラメータ `keyword` を追加し、`resources.name` または `resources.description` への部分一致で絞り込む | RES-01 |
-| FR-2 | 検索は大文字・小文字を区別しない | RES-02 |
-| FR-3 | `ResourceFilterForm` にキーワード入力欄を追加し、「絞り込む」送信時に `keyword` を URL パラメータへ付与する。空欄なら付与しない（条件解除） | RES-03 |
-| FR-4 | カテゴリ・期間（from/to）・ロール別の有効/無効の絞り込みと、キーワードを AND で組み合わせる | RES-04 |
-| FR-5 | `keyword` 未指定時の挙動は既存と変わらない | 受入条件 |
-| FR-6 | 「リセット」で keyword も解除される。ページネーションのリンクは `keyword` を保持する | 追加（既存の URL パラメータ駆動の挙動に整合） |
-
-## Decisions from Clarifying Questions
-
-| 論点 | 決定 |
-|------|------|
-| `%` `_` | リテラルとして扱う（LIKE の特殊文字をエスケープ） |
-| 空白 | 前後を trim。空白のみは未指定と同じ。全体を 1 つの部分文字列として検索（空白区切りの AND 検索はしない） |
-| 文字数上限 | 設けない（既存の 400 系エラーは追加しない） |
-| 0 件表示 | 既存の「リソースがありません。」のまま |
-| 拡張機能 | Security Baseline・Resiliency Baseline・Property-Based Testing はすべて不適用 |
+| ID | 要件 |
+|----|------|
+| FR-01（RPT-01） | `GET /api/reports/reservations/csv` を新設し、`Content-Type: text/csv` で予約一覧を返す。ダウンロード用に `Content-Disposition: attachment` を付ける |
+| FR-02（RPT-02） | 列は 予約 ID・リソース名・申請者名・開始日時・終了日時・目的・承認状態。ヘッダ行は日本語 |
+| FR-03（RPT-03） | クエリ `from`・`to`（`start_at` 基準）と `status`（予約ステータス）で絞り込める。すべて任意 |
+| FR-04（RPT-04） | ADMIN のみアクセス可。MEMBER / APPROVER は 403、未認証は 401 |
+| FR-05（RPT-05） | `/admin/reservations` に絞り込みフォームと「CSV ダウンロード」ボタンを追加し、クリックでブラウザがファイルをダウンロードする |
+| FR-06 | 文字コードは UTF-8（BOM 付き）。Excel で文字化けしない |
+| FR-07 | 並び順は開始日時の昇順（同一なら予約 ID）。ページネーションなしで条件に合う全件を出す |
 
 ## Non-Functional Requirements
+- **NFR-01 セキュリティ**: ロール制御は backend で行う（画面の非表示だけに頼らない）。CSV インジェクション対策として、`=` `+` `-` `@` で始まるセルの先頭に `'` を付ける（目的・名称など利用者入力の列）
+- **NFR-02 正確性**: カンマ・改行・ダブルクォートを含む値は RFC 4180 に従いエスケープする
+- **NFR-03 性能**: N+1 を避ける（JOIN FETCH）。大量データでもメモリを使い切らない方式を設計で選ぶ
+- **NFR-04 テスト**: CSV 生成ロジックの単体テスト、Controller の認可テスト（ADMIN 200 / MEMBER・APPROVER 403）、フロントエンドのテストを追加する
+- **NFR-05 規約**: 4 レイヤー厳守、Spotless / Checkstyle / oxlint を通す
 
-- **互換性**: 既存の `category` / `from` / `to` / `page` / `size` の挙動と、既存テストが変わらず pass する。
-- **セキュリティ**: 認証・認可（全ロール認証必須、ADMIN のみ inactive 含む）を変えない。検索語は SQL に連結せず、バインドパラメータで渡す。
-- **性能**: 件数規模は小さく、特別な性能要件はない。`from`/`to` 併用時は既存の Java 側フィルタ経路にも keyword を適用する（全件取得後に除外する既存構造は変えない）。
-- **保守性**: 4 レイヤーを守る。Repository のメソッドが条件の組み合わせで増えないよう設計する（JPA Specification と `@Query` の比較は Application Design または Code Generation の計画で判断）。
-- **テスト容易性**: BE のユニットテストを追加する。FE は Server Action と MSW のテストを更新する。
+## Spec 更新（Spec-first、`/update-spec` で Code Generation より前に反映）
+- `api-spec.md`: §帳票出力（新設）
+- `screen-spec.md`: `/admin/reservations` を追加（画面一覧、ロール別表示、画面詳細）
+- `requirements.md`: UC-09（CSV 帳票出力）を追加。主要ユースケース一覧の前文を「UC-01〜UC-08 はベース実装、UC-09 以降は学習者拡張課題で追加したユースケース」に書き換える
 
-## Acceptance Criteria
+## 設計フェーズで決めること
+- 出力方式: `StreamingResponseBody` か `ResponseEntity<byte[]>` か
+- CSV 生成: `opencsv` を追加するか手書きか（依存追加の要否）
+- フロントエンドの取得方式: Route Handler で BFF 経由に中継するか、`<a href>` で直接か（`api-client.ts` は JSON 前提）
+- 「承認状態」列の表記: 予約ステータス（PENDING 等）を日本語ラベルにするか
+- `/admin/reservations` に予約一覧の表示を含めるか（最小はフォーム + ボタンのみ）
 
-シートの受入条件 6 件に加えて、次を確認する。
-
-- [ ] `%` `_` を含む keyword がリテラルとして扱われる
-- [ ] 大文字・小文字の違い、前後の空白があっても、同じ結果になる
-- [ ] `from`/`to` と keyword の併用で AND になる（空き確認の経路でも keyword が効く）
-- [ ] 非 ADMIN では inactive のリソースが keyword でも出ない
-- [ ] ページ送りで keyword が保持される
-
-## Spec Updates Required（Spec-first。Code Generation より前）
-
-- `docs-next/docs/spec/api-spec.md` §`GET /api/resources`: `keyword` の仕様（部分一致・大文字小文字無視・trim・リテラル扱い）
-- `docs-next/docs/spec/screen-spec.md` §`/resources`: キーワード入力欄の追加
-- `docs-next/docs/spec/requirements.md` に該当する機能要件があれば追記（`/update-spec` で特定）
-
-## Out of Scope
-
-ソート順の選択（別課題 resource-list-sort）、`location` など name / description 以外の項目での検索、空白区切りの複数語検索、あいまい検索。
+## 対象外
+- 利用実績の CSV、PDF 帳票、ページ単位のエクスポート、非同期ジョブ

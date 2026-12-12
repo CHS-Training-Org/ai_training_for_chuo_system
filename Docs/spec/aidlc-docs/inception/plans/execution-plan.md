@@ -1,71 +1,71 @@
-# Execution Plan
+# Execution Plan: CSV 帳票出力（UC-09）
 
 ## Detailed Analysis Summary
 
-### Transformation Scope (Brownfield Only)
-- **Transformation Type**: Single component change（既存の一覧 API と一覧画面に条件を 1 つ足す）
-- **Primary Changes**: `GET /api/resources` の `keyword` 対応、`ResourceFilterForm` の入力欄追加
-- **Related Components**: backend（Controller / Service / Repository）、frontend（page / FilterForm / Server Action）、仕様 2 ファイル
+### Transformation Scope
+- **Transformation Type**: 単一機能の追加（縦切り 1 本）
+- **Primary Component**: backend（新規 API）と frontend（新規画面）
+- **Infrastructure**: 変更なし（DB スキーマ変更なし、Flyway 追加なし）
 
 ### Change Impact Assessment
-- **User-facing changes**: Yes - 一覧画面にキーワード入力欄が増える
-- **Structural changes**: No
-- **Data model changes**: No（テーブル・Flyway の変更なし）
-- **API changes**: Yes - 任意のクエリパラメータ `keyword` を追加（後方互換）
-- **NFR impact**: No
+- **User-facing changes**: あり（`/admin/reservations` の新設、ADMIN のみ）
+- **Structural changes**: なし（既存 4 レイヤーに沿って新規クラスを追加）
+- **Data model changes**: なし（`reservations` を読み取るのみ）
+- **API changes**: あり（`GET /api/reports/reservations/csv` の追加。既存 API は変更しない）
+- **NFR impact**: あり（ADMIN 限定、CSV インジェクション対策、メモリ使用量）
 
 ### Component Relationships
-- **Primary Component**: backend の一覧取得（Controller → Service → Repository）
-- **Dependent Components**: frontend の `listResourcesAction`（BFF）と一覧画面
-- **Supporting Components**: テスト（`ResourceServiceTest` / `ResourceControllerTest` / `resources.test.ts` / MSW ハンドラ）
+- **Primary Component**: backend（Reservation 系）
+- **Dependent Components**: frontend（BFF と管理画面）
+- **Supporting Components**: spec 3 ファイル、サイドバーの管理メニュー
 
-| Component | Change Type | Change Reason | Priority |
-|---|---|---|---|
-| backend Resource 一覧 | Minor | keyword 条件の追加 | Critical |
-| frontend 一覧画面・Server Action | Minor | 入力欄と URL パラメータの伝搬 | Critical |
-| spec（api-spec / screen-spec） | Minor | Spec-first | Critical |
+| 対象 | 変更種別 | 理由 | 優先度 |
+|------|---------|------|--------|
+| ReservationRepository | Minor | 期間・ステータスで絞る CSV 用クエリを追加 | Critical |
+| ReportService / CsvWriter（新規） | Major | CSV 生成と絞り込み | Critical |
+| ReportController（新規） | Major | エンドポイントと ADMIN 認可 | Critical |
+| frontend 取得経路（Route Handler） | Major | JSON 前提の api-client では CSV を扱えない | Critical |
+| `/admin/reservations`（新規画面） | Major | フォームとボタン | Critical |
+| 管理メニュー | Minor | 新画面へのリンク | Important |
+| spec 3 ファイル | Minor | Spec-first | Critical |
 
 ### Risk Assessment
-- **Risk Level**: Low
-- **Rollback Complexity**: Easy
-- **Testing Complexity**: Simple（from/to 併用経路と、特殊文字のエスケープに注意）
+- **Risk Level**: Low（読み取り専用、既存の振る舞いに影響しない）
+- **Rollback Complexity**: Easy（追加のみ）
+- **Testing Complexity**: Moderate（認可、エスケープ、BOM、フロントエンドのダウンロード）
+
+## Module Update Strategy
+- **Update Approach**: Sequential（spec -> backend -> frontend）
+- **Critical Path**: backend の API が先。frontend はその契約に依存
+- **Testing Checkpoints**: backend 完了時に `./gradlew test`、frontend 完了時に `pnpm test` と lint
 
 ## Workflow Visualization
 
 ```mermaid
 flowchart TD
     Start(["User Request"])
-
     subgraph INCEPTION["INCEPTION PHASE"]
-        WD["Workspace Detection<br/><b>COMPLETED</b>"]
-        RE["Reverse Engineering<br/><b>COMPLETED</b>"]
-        RA["Requirements Analysis<br/><b>COMPLETED</b>"]
-        US["User Stories<br/><b>SKIP</b>"]
-        WP["Workflow Planning<br/><b>IN PROGRESS</b>"]
-        AD["Application Design<br/><b>SKIP</b>"]
-        UG["Units Generation<br/><b>SKIP</b>"]
+        WD["Workspace Detection<br/>COMPLETED"]
+        RE["Reverse Engineering<br/>COMPLETED"]
+        RA["Requirements Analysis<br/>COMPLETED"]
+        US["User Stories<br/>SKIP"]
+        WP["Workflow Planning<br/>IN PROGRESS"]
+        AD["Application Design<br/>EXECUTE"]
+        UG["Units Generation<br/>SKIP"]
     end
-
     subgraph CONSTRUCTION["CONSTRUCTION PHASE"]
-        FD["Functional Design<br/><b>SKIP</b>"]
-        NFRA["NFR Requirements<br/><b>SKIP</b>"]
-        NFRD["NFR Design<br/><b>SKIP</b>"]
-        ID["Infrastructure Design<br/><b>SKIP</b>"]
-        CG["Code Generation<br/><b>EXECUTE</b>"]
-        BT["Build and Test<br/><b>EXECUTE</b>"]
+        FD["Functional Design<br/>EXECUTE"]
+        NFRA["NFR Requirements<br/>SKIP"]
+        NFRD["NFR Design<br/>SKIP"]
+        ID["Infrastructure Design<br/>SKIP"]
+        CG["Code Generation<br/>EXECUTE"]
+        BT["Build and Test<br/>EXECUTE"]
     end
-
     subgraph OPERATIONS["OPERATIONS PHASE"]
-        OPS["Operations<br/><b>PLACEHOLDER</b>"]
+        OPS["Operations<br/>PLACEHOLDER"]
     end
-
-    Start --> WD
-    WD --> RE
-    RE --> RA
-    RA --> WP
-    WP --> CG
-    CG --> BT
-    BT --> End(["Complete"])
+    Start --> WD --> RE --> RA --> WP --> AD --> FD --> CG --> BT --> OPS
+    OPS --> End(["Complete"])
 
     style WD fill:#4CAF50,stroke:#1B5E20,stroke-width:3px,color:#fff
     style RE fill:#4CAF50,stroke:#1B5E20,stroke-width:3px,color:#fff
@@ -73,71 +73,48 @@ flowchart TD
     style WP fill:#4CAF50,stroke:#1B5E20,stroke-width:3px,color:#fff
     style CG fill:#4CAF50,stroke:#1B5E20,stroke-width:3px,color:#fff
     style BT fill:#4CAF50,stroke:#1B5E20,stroke-width:3px,color:#fff
+    style AD fill:#FFA726,stroke:#E65100,stroke-width:3px,stroke-dasharray: 5 5,color:#000
+    style FD fill:#FFA726,stroke:#E65100,stroke-width:3px,stroke-dasharray: 5 5,color:#000
     style US fill:#BDBDBD,stroke:#424242,stroke-width:2px,stroke-dasharray: 5 5,color:#000
-    style AD fill:#BDBDBD,stroke:#424242,stroke-width:2px,stroke-dasharray: 5 5,color:#000
     style UG fill:#BDBDBD,stroke:#424242,stroke-width:2px,stroke-dasharray: 5 5,color:#000
-    style FD fill:#BDBDBD,stroke:#424242,stroke-width:2px,stroke-dasharray: 5 5,color:#000
     style NFRA fill:#BDBDBD,stroke:#424242,stroke-width:2px,stroke-dasharray: 5 5,color:#000
     style NFRD fill:#BDBDBD,stroke:#424242,stroke-width:2px,stroke-dasharray: 5 5,color:#000
     style ID fill:#BDBDBD,stroke:#424242,stroke-width:2px,stroke-dasharray: 5 5,color:#000
-    style OPS fill:#FFF59D,stroke:#F9A825,stroke-width:2px,color:#000
+    style OPS fill:#BDBDBD,stroke:#424242,stroke-width:2px,stroke-dasharray: 5 5,color:#000
     style Start fill:#CE93D8,stroke:#6A1B9A,stroke-width:3px,color:#000
     style End fill:#CE93D8,stroke:#6A1B9A,stroke-width:3px,color:#000
     linkStyle default stroke:#333,stroke-width:2px
 ```
 
+### Text Alternative
+1. Workspace Detection（完了）-> Reverse Engineering（完了）-> Requirements Analysis（完了）-> Workflow Planning
+2. Application Design（実行）-> Functional Design（実行）
+3. `/update-spec` で spec を更新（Code Generation の前）
+4. Code Generation（実行）-> Build and Test（実行）-> Operations（CI）
+
 ## Phases to Execute
 
-### INCEPTION PHASE
-- [x] Workspace Detection (COMPLETED)
-- [x] Reverse Engineering (COMPLETED)
-- [x] Requirements Analysis (COMPLETED)
-- [x] User Stories (SKIP)
-  - **Rationale**: ペルソナは既存の利用者 1 種類で、要件に受入条件がすでにある
-- [x] Workflow Planning (IN PROGRESS)
-- [x] Application Design (SKIP)
-  - **Rationale**: 新しいコンポーネントや層は作らず、既存の Controller / Service / Repository の範囲で完結する。Specification と `@Query` の比較は Code Generation の計画（Part 1）で決め、承認ゲートで確認する
-- [x] Units Generation (SKIP)
-  - **Rationale**: 縦切りの 1 ユニット（BE + FE + 仕様）で、分解は不要
+### INCEPTION
+- [x] Workspace Detection（完了）
+- [x] Reverse Engineering（完了）
+- [x] Requirements Analysis（完了）
+- [ ] User Stories - **SKIP**。利用者は ADMIN のみで、課題シートに受入条件がある
+- [x] Workflow Planning（このステージ）
+- [ ] Application Design - **EXECUTE**。ReportController / ReportService / CsvWriter とフロントエンド取得経路の新規コンポーネントがあり、出力方式・ライブラリ・取得方式の設計判断が残っている
+- [ ] Units Generation - **SKIP**。縦切り 1 本の単一ユニット（`csv-export`）で分解不要
 
-### CONSTRUCTION PHASE
-- [x] Functional Design (SKIP)
-  - **Rationale**: データモデルの変更がなく、業務ルールは要件書の決定事項（trim・エスケープ・AND）で足りる
-- [x] NFR Requirements (SKIP)
-  - **Rationale**: 新しい性能・セキュリティ要件がない。既存の認可を変えない
-- [x] NFR Design (SKIP)
-  - **Rationale**: NFR Requirements を実行しないため
-- [x] Infrastructure Design (SKIP)
-  - **Rationale**: インフラの変更がない
-- [ ] Code Generation - EXECUTE (ALWAYS)
-  - **Rationale**: 実装計画（Part 1）の承認後に生成（Part 2）する。コードより先に `/update-spec` で `api-spec.md` / `screen-spec.md` を更新する手順を計画の先頭に入れる（Spec-first）
-- [ ] Build and Test - EXECUTE (ALWAYS)
-  - **Rationale**: BE の `./gradlew test` `spotlessApply` `checkstyleMain`、FE の `pnpm lint` `pnpm format:check` `pnpm test` を確認する
+### CONSTRUCTION（ユニット: csv-export）
+- [ ] Functional Design - **EXECUTE**。列定義、フィルタの意味、エスケープ、CSV インジェクション対策、ステータスの日本語表記のルールを確定する
+- [ ] NFR Requirements - **SKIP**。NFR は requirements.md に定義済みで、Application Design と Functional Design に織り込む。拡張ルールは適用しない
+- [ ] NFR Design - **SKIP**。NFR Requirements をスキップするため
+- [ ] Infrastructure Design - **SKIP**。インフラの変更なし
+- [ ] Code Generation - **EXECUTE**（必須）。spec 更新（`/update-spec`）を先に行う
+- [ ] Build and Test - **EXECUTE**（必須）
 
-### OPERATIONS PHASE
-- [ ] Operations - PLACEHOLDER
-  - **Rationale**: BookFlow では CI（CI Frontend / CI Backend）が品質ゲートとして担う
-
-## Package Change Sequence (Brownfield Only)
-
-1. spec（`/update-spec`）
-2. backend（Repository → Service → Controller、テスト）
-3. frontend（Server Action → page → FilterForm、テスト）
-
-BE を先にし、FE は確定した API に合わせる。
-
-## Module Update Strategy
-- **Update Approach**: Sequential
-- **Critical Path**: spec → backend → frontend
-- **Coordination Points**: `keyword` クエリパラメータの名前と trim / エスケープの責務（BE が最終防衛。FE は空欄のとき付与しない）
-- **Testing Checkpoints**: BE テスト完了時、FE テスト完了時、最後に両方の lint とテスト
-
-## Estimated Timeline
-- **Total Phases**: 実行 3 ステージ（Workflow Planning、Code Generation、Build and Test）、スキップ 7
-- **Estimated Duration**: 2〜3 時間（シートの推定工数どおり）
+### OPERATIONS
+- [ ] Operations - プレースホルダー（CI の `CI Frontend` / `CI Backend` が品質ゲート）
 
 ## Success Criteria
-- **Primary Goal**: キーワードでリソース一覧を絞り込める
-- **Key Deliverables**: 更新済みの仕様 2 ファイル、BE / FE の実装とテスト
-- **Quality Gates**: 既存テストが pass、追加テストが pass、lint / format が通る、CI が通る
-- **Integration Testing**: 一覧画面で keyword・カテゴリ・期間の組み合わせを手で確認する
+- **Primary Goal**: ADMIN が予約一覧を条件付きで CSV ダウンロードできる
+- **Key Deliverables**: backend API、`/admin/reservations`、spec 更新、テスト
+- **Quality Gates**: `./gradlew test`・`spotlessCheck`・`checkstyleMain`、`pnpm test`・`lint`・`format:check`、受入条件 5 項目、PR の `@claude pr-review` が「完了」
