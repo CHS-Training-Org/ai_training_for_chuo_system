@@ -2,9 +2,13 @@ package com.example.bookflow.application;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyCollection;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.lenient;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoMoreInteractions;
 import static org.mockito.Mockito.when;
 
 import com.example.bookflow.application.exception.ResourceNotFoundException;
@@ -32,6 +36,7 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.domain.Specification;
 
 /**
  * {@link ResourceService} 単体テスト（ADR-018 準拠・Mockito）。
@@ -89,6 +94,11 @@ class ResourceServiceTest {
     } catch (Exception e) {
       throw new RuntimeException(e);
     }
+  }
+
+  /** 型付きの {@code any()} マッチャ（raw 型の {@code any(Specification.class)} による unchecked 警告を避ける）。 */
+  private static Specification<Resource> anySpec() {
+    return any();
   }
 
   private static void setField(Object obj, String name, Object value) throws Exception {
@@ -257,6 +267,95 @@ class ResourceServiceTest {
       Page<ResourceResponse> result = resourceService.list(null, from, to, false, pageable);
 
       assertThat(result.getContent()).hasSize(1);
+    }
+
+    // --- keyword（Specification 経路の選択・正規化） ---
+
+    @Test
+    void list_memberWithKeyword_usesSpecificationQueryNotDerivedQuery() {
+      when(resourceRepository.findAll(anySpec(), eq(pageable)))
+          .thenReturn(new PageImpl<>(java.util.List.of(activeResource)));
+
+      Page<ResourceResponse> result =
+          resourceService.list(null, "会議室", null, null, false, pageable);
+
+      assertThat(result.getContent()).hasSize(1);
+      assertThat(result.getContent().get(0).id()).isEqualTo(ACTIVE_ID);
+      verify(resourceRepository).findAll(anySpec(), eq(pageable));
+      // 派生クエリ（findByIsActiveTrue 等）は呼ばれない
+      verifyNoMoreInteractions(resourceRepository);
+    }
+
+    @Test
+    void list_adminWithKeyword_usesSpecificationQueryNotDerivedQuery() {
+      when(resourceRepository.findAll(anySpec(), eq(pageable)))
+          .thenReturn(new PageImpl<>(java.util.List.of(activeResource, inactiveResource)));
+
+      Page<ResourceResponse> result =
+          resourceService.list(ResourceCategory.ROOM, "会議室", null, null, true, pageable);
+
+      assertThat(result.getContent()).hasSize(2);
+      verify(resourceRepository).findAll(anySpec(), eq(pageable));
+      verifyNoMoreInteractions(resourceRepository);
+    }
+
+    @Test
+    void list_keywordWithSurroundingSpaces_isTrimmedAndStillSearches() {
+      when(resourceRepository.findAll(anySpec(), eq(pageable)))
+          .thenReturn(new PageImpl<>(java.util.List.of(activeResource)));
+
+      // 半角スペースと全角スペースで囲んでも Specification 経路で検索する
+      Page<ResourceResponse> result =
+          resourceService.list(null, "  　会議室　  ", null, null, false, pageable);
+
+      assertThat(result.getContent()).hasSize(1);
+      verify(resourceRepository).findAll(anySpec(), eq(pageable));
+      verifyNoMoreInteractions(resourceRepository);
+    }
+
+    @Test
+    void list_blankKeyword_usesLegacyDerivedQuery() {
+      when(resourceRepository.findByIsActiveTrue(pageable))
+          .thenReturn(new PageImpl<>(java.util.List.of(activeResource)));
+
+      // 空文字・半角空白・全角空白のみは未指定扱い
+      for (String blank : java.util.List.of("", "   ", "　")) {
+        Page<ResourceResponse> result =
+            resourceService.list(null, blank, null, null, false, pageable);
+        assertThat(result.getContent()).hasSize(1);
+      }
+
+      verify(resourceRepository, times(3)).findByIsActiveTrue(pageable);
+      verifyNoMoreInteractions(resourceRepository);
+    }
+
+    @Test
+    void list_keywordWithTimeFilter_filtersCandidatesBySpecificationThenExcludesOccupied() {
+      LocalDateTime from = LocalDateTime.of(2025, 6, 1, 10, 0);
+      LocalDateTime to = LocalDateTime.of(2025, 6, 1, 12, 0);
+      Resource freeResource = makeResource(UUID.randomUUID(), "第2会議室", ResourceCategory.ROOM, true);
+
+      // keyword に一致した候補は Specification 経由で取得する（Pageable なし）
+      when(resourceRepository.findAll(anySpec()))
+          .thenReturn(java.util.List.of(activeResource, freeResource));
+
+      // activeResource だけが当該時間帯を占有している
+      Reservation occupying =
+          makeReservation(
+              UUID.randomUUID(),
+              activeResource,
+              from.minusHours(1),
+              to.plusHours(1),
+              ReservationStatus.APPROVED);
+      when(reservationRepository.findByResource_IdInAndStatusIn(anyCollection(), anyCollection()))
+          .thenReturn(java.util.List.of(occupying));
+
+      Page<ResourceResponse> result = resourceService.list(null, "会議室", from, to, false, pageable);
+
+      assertThat(result.getContent()).hasSize(1);
+      assertThat(result.getContent().get(0).id()).isEqualTo(freeResource.getId());
+      verify(resourceRepository).findAll(anySpec());
+      verifyNoMoreInteractions(resourceRepository);
     }
   }
 
