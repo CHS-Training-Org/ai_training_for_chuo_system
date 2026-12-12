@@ -17,12 +17,12 @@ timestamp: 2026-11-07
 
 ## Project Information
 
-- **Project Type**: [Greenfield/Brownfield]
-- **Start Date**: [ISO 8601 timestamp]
-- **Current Stage**: [INCEPTION - Workspace Detection]
+- **Project Type**: Brownfield
+- **Start Date**: 2026-12-12
+- **Current Stage**: OPERATIONS（CI 品質ゲート待ち）
 - **Workspace Root**: /workspace
-- **Target Branch**: [feature/<GitHubユーザー名>/<issue番号>-<short-desc>]
-- **Target Enhancement Sheet**: [docs-next/docs/spec/enhancements/<難易度>/<short-desc>.md、または なし]
+- **Target Branch**: feature/CHS-OGUMA-REN/29-csv-export
+- **Target Enhancement Sheet**: docs-next/docs/spec/enhancements/intermediate/csv-export.md
 
 ## Code Location Rules
 
@@ -34,38 +34,38 @@ timestamp: 2026-11-07
 
 | Extension | Enabled | Decided At |
 |---|---|---|
-| Security Baseline | — | — |
-| Resiliency Baseline | — | — |
-| Property-Based Testing | — | — |
+| Security Baseline | No | Requirements Analysis |
+| Resiliency Baseline | No | Requirements Analysis |
+| Property-Based Testing | No | Requirements Analysis |
 
 ## Stage Progress
 
 ### INCEPTION PHASE
 
-- [ ] Workspace Detection
-- [ ] Reverse Engineering（Brownfield の場合）
-- [ ] Requirements Analysis
+- [x] Workspace Detection
+- [x] Reverse Engineering（Brownfield の場合）
+- [x] Requirements Analysis
 - [ ] User Stories（条件付き）
-- [ ] Workflow Planning
-- [ ] Application Design（条件付き）
+- [x] Workflow Planning
+- [x] Application Design（条件付き）
 - [ ] Units Generation（条件付き）
 
 ### CONSTRUCTION PHASE
 
-- [ ] Functional Design（条件付き、ユニット別）
+- [x] Functional Design（条件付き、ユニット別）
 - [ ] NFR Requirements（条件付き、ユニット別）
 - [ ] NFR Design（条件付き、ユニット別）
 - [ ] Infrastructure Design（条件付き、ユニット別）
-- [ ] Code Generation（必須、ユニット別）
-- [ ] Build and Test（必須）
+- [x] Code Generation（必須、ユニット別）
+- [x] Build and Test（必須）
 
 ### OPERATIONS PHASE
 
-- [ ] Operations（プレースホルダー）
+- [x] Operations（プレースホルダー。CI 品質ゲートで運用）
 
 ## Current Status
 
-- **Lifecycle Phase**: [INCEPTION/CONSTRUCTION/OPERATIONS]
-- **Current Stage**: [Stage Name]
-- **Next Stage**: [Next stage to execute]
-- **Status**: [In Progress/Complete/Waiting for Approval]
+- **Lifecycle Phase**: OPERATIONS
+- **Current Stage**: Operations（CI は PR 作成後に実行）
+- **Next Stage**: なし（PR 作成、AI レビュー、マージ）
+- **Status**: Complete
