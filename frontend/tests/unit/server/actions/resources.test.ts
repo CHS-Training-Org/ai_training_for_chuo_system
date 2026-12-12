@@ -5,7 +5,11 @@
 import { describe, it, expect, vi } from "vitest";
 import { http, HttpResponse } from "msw";
 import { server } from "../../msw/server";
-import { MOCK_RESOURCE_RESPONSE, MOCK_AVAILABILITY_SLOTS } from "../../msw/handlers";
+import {
+  MOCK_RESOURCE_RESPONSE,
+  MOCK_RESOURCE_LIST_RESPONSE,
+  MOCK_AVAILABILITY_SLOTS,
+} from "../../msw/handlers";
 
 // Next.js サーバー専用モジュールをモック
 vi.mock("next/navigation", () => ({
@@ -63,6 +67,60 @@ describe("listResourcesAction", () => {
     );
 
     await expect(listResourcesAction()).rejects.toThrow();
+  });
+
+  describe("keyword クエリパラメータ", () => {
+    /** BE へ送られたクエリを捕捉する MSW ハンドラを登録し、捕捉先を返す */
+    function captureSearchParams() {
+      const captured: { params?: URLSearchParams } = {};
+      server.use(
+        http.get("/api/backend/resources", ({ request }) => {
+          captured.params = new URL(request.url).searchParams;
+          return HttpResponse.json(MOCK_RESOURCE_LIST_RESPONSE);
+        }),
+      );
+      return captured;
+    }
+
+    it("keyword を渡すと keyword がクエリに付く", async () => {
+      const captured = captureSearchParams();
+
+      await listResourcesAction({ keyword: "プロジェクター" });
+
+      expect(captured.params?.get("keyword")).toBe("プロジェクター");
+    });
+
+    it("category・from・to と併用しても keyword が付く", async () => {
+      const captured = captureSearchParams();
+
+      await listResourcesAction({
+        category: "EQUIPMENT",
+        keyword: "プロジェクター",
+        from: "2025-06-01T10:00:00",
+        to: "2025-06-01T12:00:00",
+      });
+
+      expect(captured.params?.get("keyword")).toBe("プロジェクター");
+      expect(captured.params?.get("category")).toBe("EQUIPMENT");
+      expect(captured.params?.get("from")).toBe("2025-06-01T10:00:00");
+      expect(captured.params?.get("to")).toBe("2025-06-01T12:00:00");
+    });
+
+    it("keyword が空文字のときはクエリに付かない", async () => {
+      const captured = captureSearchParams();
+
+      await listResourcesAction({ keyword: "" });
+
+      expect(captured.params?.has("keyword")).toBe(false);
+    });
+
+    it("keyword が未指定のときはクエリに付かない", async () => {
+      const captured = captureSearchParams();
+
+      await listResourcesAction({ category: "ROOM" });
+
+      expect(captured.params?.has("keyword")).toBe(false);
+    });
   });
 });
 
