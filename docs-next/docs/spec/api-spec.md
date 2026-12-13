@@ -10,7 +10,7 @@ audience: 学習者・運営者
 references:
   - ./requirements.md
   - ./er-diagram.md
-last_updated: '2026-11-07T00:00:00+09:00'
+last_updated: '2026-12-13T00:00:00+09:00'
 ---
 
 # REST API 仕様書
@@ -260,7 +260,7 @@ Authorization: Bearer <JWT>
 #### リクエスト
 
 ```http
-GET /api/resources?category=ROOM&from=2025-06-01T09:00:00&to=2025-06-01T18:00:00&page=0&size=20
+GET /api/resources?category=ROOM&keyword=会議室&from=2025-06-01T09:00:00&to=2025-06-01T18:00:00&page=0&size=20
 Authorization: Bearer <JWT>
 ```
 
@@ -271,10 +271,19 @@ Authorization: Bearer <JWT>
 | `category` | string | ❌ | `ROOM` / `EQUIPMENT` / `VEHICLE` でフィルタ |
 | `from` | TIMESTAMP | ❌ | 空き確認の開始日時（`to` と同時指定必須） |
 | `to` | TIMESTAMP | ❌ | 空き確認の終了日時（`from` と同時指定必須） |
+| `keyword` | string | ❌ | リソース名・説明への部分一致で絞り込むキーワード |
 | `page` | integer | ❌ | ページ番号（デフォルト 0） |
 | `size` | integer | ❌ | 1 ページあたりの件数（デフォルト 20） |
 
 > `from` / `to` を指定した場合、当該時間帯に `status IN ('PENDING', 'APPROVED')` の予約が存在しないリソースのみを返す（占有中のリソースは結果から除外される）。片方のみ指定した場合は `400 Bad Request`（`code: VALIDATION_ERROR`）。ADMIN は `is_active = false` のリソースも含む。
+
+> `keyword` を指定した場合、`name` または `description` にキーワードを含むリソースのみを返す。
+>
+> - 大文字・小文字を区別しない。
+> - 前後の空白を除いてから使う。除いた結果が空（空文字・空白のみ）の場合は、`keyword` 未指定と同じ結果を返す（エラーにはしない）。
+> - `%` と `_` はワイルドカードではなく、文字そのものとして検索する。
+> - `description` が `null` のリソースも、`name` が一致すれば返す。
+> - `category`・`from`/`to`・`keyword` は AND 条件で組み合わせる。
 
 #### レスポンス（200 OK）
 
