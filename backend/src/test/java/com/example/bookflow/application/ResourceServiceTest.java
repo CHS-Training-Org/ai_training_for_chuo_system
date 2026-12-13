@@ -2,9 +2,12 @@ package com.example.bookflow.application;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyCollection;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.lenient;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import com.example.bookflow.application.exception.ResourceNotFoundException;
@@ -32,6 +35,7 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.domain.Specification;
 
 /**
  * {@link ResourceService} 単体テスト（ADR-018 準拠・Mockito）。
@@ -177,8 +181,16 @@ class ResourceServiceTest {
   }
 
   // ---------------------------------------------------------------------------
-  // list — ロール別一覧・空きフィルタ
+  // list — ロール別一覧・空きフィルタ・キーワード
+  //
+  // 検索条件（Specification）の中身は Mockito では検証できないため、ここでは経路と呼び出しを検証する。
+  // 条件そのもの（部分一致・大文字小文字・AND）は ResourceControllerTest（H2）で検証する。
   // ---------------------------------------------------------------------------
+
+  /** {@code findAll(Specification)} / {@code findAll(Specification, Pageable)} 用の型付きマッチャ。 */
+  private static Specification<Resource> anySpec() {
+    return any();
+  }
 
   @Nested
   class List_ {
@@ -198,10 +210,10 @@ class ResourceServiceTest {
 
     @Test
     void list_memberWithoutFilter_returnsActiveOnly() {
-      when(resourceRepository.findByIsActiveTrue(pageable))
+      when(resourceRepository.findAll(anySpec(), eq(pageable)))
           .thenReturn(new PageImpl<>(java.util.List.of(activeResource)));
 
-      Page<ResourceResponse> result = resourceService.list(null, null, null, false, pageable);
+      Page<ResourceResponse> result = resourceService.list(null, null, null, null, false, pageable);
 
       assertThat(result.getContent()).hasSize(1);
       assertThat(result.getContent().get(0).id()).isEqualTo(ACTIVE_ID);
@@ -209,10 +221,10 @@ class ResourceServiceTest {
 
     @Test
     void list_adminWithoutFilter_returnsAllIncludingInactive() {
-      when(resourceRepository.findAll(pageable))
+      when(resourceRepository.findAll(anySpec(), eq(pageable)))
           .thenReturn(new PageImpl<>(java.util.List.of(activeResource, inactiveResource)));
 
-      Page<ResourceResponse> result = resourceService.list(null, null, null, true, pageable);
+      Page<ResourceResponse> result = resourceService.list(null, null, null, null, true, pageable);
 
       assertThat(result.getContent()).hasSize(2);
     }
@@ -222,7 +234,7 @@ class ResourceServiceTest {
       LocalDateTime from = LocalDateTime.of(2025, 6, 1, 10, 0);
       LocalDateTime to = LocalDateTime.of(2025, 6, 1, 12, 0);
 
-      when(resourceRepository.findByIsActiveTrue()).thenReturn(java.util.List.of(activeResource));
+      when(resourceRepository.findAll(anySpec())).thenReturn(java.util.List.of(activeResource));
 
       // 完全重複する予約が存在する
       Reservation occupying =
@@ -235,7 +247,7 @@ class ResourceServiceTest {
       when(reservationRepository.findByResource_IdInAndStatusIn(anyCollection(), anyCollection()))
           .thenReturn(java.util.List.of(occupying));
 
-      Page<ResourceResponse> result = resourceService.list(null, from, to, false, pageable);
+      Page<ResourceResponse> result = resourceService.list(null, null, from, to, false, pageable);
 
       assertThat(result.getContent()).isEmpty();
     }
@@ -245,7 +257,7 @@ class ResourceServiceTest {
       LocalDateTime from = LocalDateTime.of(2025, 6, 1, 10, 0);
       LocalDateTime to = LocalDateTime.of(2025, 6, 1, 12, 0);
 
-      when(resourceRepository.findByIsActiveTrue()).thenReturn(java.util.List.of(activeResource));
+      when(resourceRepository.findAll(anySpec())).thenReturn(java.util.List.of(activeResource));
 
       // 隣接（to == 既存開始）→ 非重複なので除外しない
       Reservation adjacent =
@@ -254,9 +266,67 @@ class ResourceServiceTest {
       when(reservationRepository.findByResource_IdInAndStatusIn(anyCollection(), anyCollection()))
           .thenReturn(java.util.List.of(adjacent));
 
-      Page<ResourceResponse> result = resourceService.list(null, from, to, false, pageable);
+      Page<ResourceResponse> result = resourceService.list(null, null, from, to, false, pageable);
 
       assertThat(result.getContent()).hasSize(1);
+    }
+
+    @Test
+    void list_withKeywordWithoutTimeFilter_usesPaginatedQuery() {
+      when(resourceRepository.findAll(anySpec(), eq(pageable)))
+          .thenReturn(new PageImpl<>(java.util.List.of(activeResource)));
+
+      Page<ResourceResponse> result = resourceService.list(null, "会議", null, null, false, pageable);
+
+      assertThat(result.getContent()).hasSize(1);
+      verify(resourceRepository, never()).findAll(anySpec());
+    }
+
+    @Test
+    void list_withKeywordAndTimeFilter_appliesAvailabilityFilterToCandidates() {
+      LocalDateTime from = LocalDateTime.of(2025, 6, 1, 10, 0);
+      LocalDateTime to = LocalDateTime.of(2025, 6, 1, 12, 0);
+
+      when(resourceRepository.findAll(anySpec())).thenReturn(java.util.List.of(activeResource));
+      Reservation occupying =
+          makeReservation(UUID.randomUUID(), activeResource, from, to, ReservationStatus.APPROVED);
+      when(reservationRepository.findByResource_IdInAndStatusIn(anyCollection(), anyCollection()))
+          .thenReturn(java.util.List.of(occupying));
+
+      Page<ResourceResponse> result = resourceService.list(null, "会議", from, to, false, pageable);
+
+      // keyword で絞った候補にも空き判定がかかる（AND 条件）
+      assertThat(result.getContent()).isEmpty();
+      verify(resourceRepository, never()).findAll(anySpec(), any(Pageable.class));
+    }
+  }
+
+  // ---------------------------------------------------------------------------
+  // normalizeKeyword — keyword の正規化
+  // ---------------------------------------------------------------------------
+
+  @Nested
+  class NormalizeKeyword {
+
+    @Test
+    void normalizeKeyword_null_returnsNull() {
+      assertThat(ResourceService.normalizeKeyword(null)).isNull();
+    }
+
+    @Test
+    void normalizeKeyword_empty_returnsNull() {
+      assertThat(ResourceService.normalizeKeyword("")).isNull();
+    }
+
+    @Test
+    void normalizeKeyword_whitespaceOnly_returnsNull() {
+      // 全角空白も除く（String#strip は Unicode の空白を対象にする）
+      assertThat(ResourceService.normalizeKeyword(" \t\u3000 ")).isNull();
+    }
+
+    @Test
+    void normalizeKeyword_surroundingWhitespace_returnsTrimmed() {
+      assertThat(ResourceService.normalizeKeyword("  会議 室  ")).isEqualTo("会議 室");
     }
   }
 
