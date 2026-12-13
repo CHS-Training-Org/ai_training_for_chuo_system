@@ -23,5 +23,6 @@
   "[css]": {
     "editor.defaultFormatter": "oxc.oxc-vscode",
     "editor.formatOnSave": true
-  }
+  },
+  "java.configuration.updateBuildConfiguration": "interactive"
 }

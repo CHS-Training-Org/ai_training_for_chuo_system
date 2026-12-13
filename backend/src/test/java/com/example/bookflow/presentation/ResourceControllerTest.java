@@ -39,6 +39,15 @@ class ResourceControllerTest extends BaseControllerTest {
       UUID.fromString("10000000-0000-0000-0000-000000000011");
   private static final UUID RESERVATION_ID =
       UUID.fromString("10000000-0000-0000-0000-000000000020");
+  // ---- keyword 検索用 ----
+  private static final UUID DESCRIBED_RESOURCE_ID =
+      UUID.fromString("10000000-0000-0000-0000-000000000012");
+  private static final UUID PERCENT_RESOURCE_ID =
+      UUID.fromString("10000000-0000-0000-0000-000000000013");
+  private static final UUID PERCENT_DECOY_RESOURCE_ID =
+      UUID.fromString("10000000-0000-0000-0000-000000000014");
+  private static final UUID UNDERSCORE_RESOURCE_ID =
+      UUID.fromString("10000000-0000-0000-0000-000000000015");
 
   private static final LocalDateTime RESERVATION_START = LocalDateTime.of(2025, 6, 2, 10, 0);
   private static final LocalDateTime RESERVATION_END = LocalDateTime.of(2025, 6, 2, 12, 0);
@@ -92,6 +101,12 @@ class ResourceControllerTest extends BaseControllerTest {
         false,
         LocalDateTime.of(2025, 4, 1, 9, 0));
 
+    // keyword 検索用（ACTIVE_RESOURCE は description が null）
+    insertResource(DESCRIBED_RESOURCE_ID, "プロジェクターA", "EQUIPMENT", "Meeting Room 用の可搬型");
+    insertResource(PERCENT_RESOURCE_ID, "容量100%対応ラック", "EQUIPMENT", null);
+    insertResource(PERCENT_DECOY_RESOURCE_ID, "容量1000ラック", "EQUIPMENT", null);
+    insertResource(UNDERSCORE_RESOURCE_ID, "社用車_1号", "VEHICLE", null);
+
     // Reservation（APPROVED・2025-06-02 10:00〜12:00）
     jdbcTemplate.update(
         "INSERT INTO reservations"
@@ -113,6 +128,10 @@ class ResourceControllerTest extends BaseControllerTest {
     jdbcTemplate.update("DELETE FROM reservations WHERE id = ?", RESERVATION_ID);
     jdbcTemplate.update("DELETE FROM resources WHERE id = ?", ACTIVE_RESOURCE_ID);
     jdbcTemplate.update("DELETE FROM resources WHERE id = ?", INACTIVE_RESOURCE_ID);
+    jdbcTemplate.update("DELETE FROM resources WHERE id = ?", DESCRIBED_RESOURCE_ID);
+    jdbcTemplate.update("DELETE FROM resources WHERE id = ?", PERCENT_RESOURCE_ID);
+    jdbcTemplate.update("DELETE FROM resources WHERE id = ?", PERCENT_DECOY_RESOURCE_ID);
+    jdbcTemplate.update("DELETE FROM resources WHERE id = ?", UNDERSCORE_RESOURCE_ID);
     jdbcTemplate.update("DELETE FROM users WHERE id = ?", USER_ID);
     jdbcTemplate.update("DELETE FROM users WHERE id = ?", ADMIN_USER_ID);
     jdbcTemplate.update("DELETE FROM departments WHERE id = ?", DEPT_ID);
@@ -195,6 +214,155 @@ class ResourceControllerTest extends BaseControllerTest {
                 .accept(MediaType.APPLICATION_JSON))
         .andExpect(status().isBadRequest())
         .andExpect(jsonPath("$.code").value("VALIDATION_ERROR"));
+  }
+
+  // ---------------------------------------------------------------------------
+  // GET /api/resources?keyword — キーワード検索（Specification を H2 で検証）
+  //
+  // H2 は他のテストと共有され、POST のテストが作ったリソースが残るため、「結果が空」ではなく ID の有無で検証する。
+  // ---------------------------------------------------------------------------
+
+  @Test
+  @WithMockMember
+  void list_withKeywordMatchingName_returnsMatchedResourceEvenIfDescriptionIsNull()
+      throws Exception {
+    // ACTIVE_RESOURCE（第1会議室）は description が null。name だけで一致する
+    mockMvc
+        .perform(get("/api/resources").param("keyword", "会議").accept(MediaType.APPLICATION_JSON))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath(byId(ACTIVE_RESOURCE_ID)).exists())
+        .andExpect(jsonPath(byId(DESCRIBED_RESOURCE_ID)).doesNotExist());
+  }
+
+  @Test
+  @WithMockMember
+  void list_withKeywordMatchingDescriptionInDifferentCase_returnsMatchedResource()
+      throws Exception {
+    // description「Meeting Room 用の可搬型」に大文字小文字違いで一致する
+    mockMvc
+        .perform(
+            get("/api/resources")
+                .param("keyword", "mEETING rOOM")
+                .accept(MediaType.APPLICATION_JSON))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath(byId(DESCRIBED_RESOURCE_ID)).exists())
+        .andExpect(jsonPath(byId(ACTIVE_RESOURCE_ID)).doesNotExist());
+  }
+
+  @Test
+  @WithMockMember
+  void list_withKeywordAndCategory_combinesWithAnd() throws Exception {
+    mockMvc
+        .perform(
+            get("/api/resources")
+                .param("category", "EQUIPMENT")
+                .param("keyword", "meeting")
+                .accept(MediaType.APPLICATION_JSON))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath(byId(DESCRIBED_RESOURCE_ID)).exists());
+    mockMvc
+        .perform(
+            get("/api/resources")
+                .param("category", "ROOM")
+                .param("keyword", "meeting")
+                .accept(MediaType.APPLICATION_JSON))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath(byId(DESCRIBED_RESOURCE_ID)).doesNotExist());
+  }
+
+  @Test
+  @WithMockMember
+  void list_withKeywordAndTimeRange_combinesWithAnd() throws Exception {
+    // 予約（10:00〜12:00）と重複する範囲：keyword に一致しても占有中の第1会議室は除外される
+    mockMvc
+        .perform(
+            get("/api/resources")
+                .param("keyword", "会議")
+                .param("from", "2025-06-02T09:00:00")
+                .param("to", "2025-06-02T11:00:00")
+                .accept(MediaType.APPLICATION_JSON))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath(byId(ACTIVE_RESOURCE_ID)).doesNotExist());
+    // 同じ範囲でも、占有されていないリソースは keyword に一致すれば返る
+    mockMvc
+        .perform(
+            get("/api/resources")
+                .param("keyword", "meeting")
+                .param("from", "2025-06-02T09:00:00")
+                .param("to", "2025-06-02T11:00:00")
+                .accept(MediaType.APPLICATION_JSON))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath(byId(DESCRIBED_RESOURCE_ID)).exists())
+        .andExpect(jsonPath(byId(ACTIVE_RESOURCE_ID)).doesNotExist());
+  }
+
+  @Test
+  @WithMockMember
+  void list_withWhitespaceOnlyKeyword_returnsSameAsWithoutKeyword() throws Exception {
+    mockMvc
+        .perform(get("/api/resources").param("keyword", "  ").accept(MediaType.APPLICATION_JSON))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath(byId(ACTIVE_RESOURCE_ID)).exists())
+        .andExpect(jsonPath(byId(DESCRIBED_RESOURCE_ID)).exists())
+        .andExpect(jsonPath(byId(INACTIVE_RESOURCE_ID)).doesNotExist());
+  }
+
+  @Test
+  @WithMockMember
+  void list_withPercentKeyword_treatsPercentAsLiteral() throws Exception {
+    // エスケープしないと「100」の後に任意の文字が続く「容量1000ラック」も一致してしまう
+    mockMvc
+        .perform(get("/api/resources").param("keyword", "100%").accept(MediaType.APPLICATION_JSON))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath(byId(PERCENT_RESOURCE_ID)).exists())
+        .andExpect(jsonPath(byId(PERCENT_DECOY_RESOURCE_ID)).doesNotExist());
+  }
+
+  @Test
+  @WithMockMember
+  void list_withUnderscoreKeyword_treatsUnderscoreAsLiteral() throws Exception {
+    // エスケープしないと「_」は任意の 1 文字としてすべてに一致してしまう
+    mockMvc
+        .perform(get("/api/resources").param("keyword", "_").accept(MediaType.APPLICATION_JSON))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath(byId(UNDERSCORE_RESOURCE_ID)).exists())
+        .andExpect(jsonPath(byId(ACTIVE_RESOURCE_ID)).doesNotExist());
+  }
+
+  @Test
+  @WithMockMember
+  void list_memberWithKeywordMatchingInactive_excludesInactiveResource() throws Exception {
+    mockMvc
+        .perform(get("/api/resources").param("keyword", "旧備品").accept(MediaType.APPLICATION_JSON))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath(byId(INACTIVE_RESOURCE_ID)).doesNotExist());
+  }
+
+  @Test
+  @WithMockAdmin
+  void list_adminWithKeywordMatchingInactive_includesInactiveResource() throws Exception {
+    mockMvc
+        .perform(get("/api/resources").param("keyword", "旧備品").accept(MediaType.APPLICATION_JSON))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath(byId(INACTIVE_RESOURCE_ID)).exists());
+  }
+
+  private void insertResource(UUID id, String name, String category, String description) {
+    jdbcTemplate.update(
+        "INSERT INTO resources"
+            + " (id, name, category, requires_approval, is_active, description, created_at)"
+            + " VALUES (?, ?, ?, ?, ?, ?, ?)",
+        id,
+        name,
+        category,
+        false,
+        true,
+        description,
+        LocalDateTime.of(2025, 4, 1, 9, 0));
+  }
+
+  private static String byId(UUID id) {
+    return "$.content[?(@.id == '" + id + "')]";
   }
 
   // ---------------------------------------------------------------------------
