@@ -63,6 +63,7 @@ public class ResourceController {
    * {@code PENDING} / {@code APPROVED} の予約が存在しないリソースのみを返す。
    *
    * @param category カテゴリフィルタ（任意）
+   * @param keyword 名称・説明の部分一致キーワード（任意・大文字小文字を区別しない）。空文字は未指定として扱い、前後の空白は除去しない
    * @param from 空き確認の開始日時（任意・to と同時指定）
    * @param to 空き確認の終了日時（任意・from と同時指定）
    * @param pageable ページネーション（デフォルト: size=20）
@@ -72,6 +73,7 @@ public class ResourceController {
   @GetMapping
   public Page<ResourceResponse> list(
       @RequestParam(required = false) ResourceCategory category,
+      @RequestParam(required = false) String keyword,
       @RequestParam(required = false) LocalDateTime from,
       @RequestParam(required = false) LocalDateTime to,
       @PageableDefault(size = 20) Pageable pageable,
@@ -81,7 +83,9 @@ public class ResourceController {
       throw new ValidationException("from と to は同時に指定してください。");
     }
     boolean isAdmin = currentUser.getRole() == Role.ADMIN;
-    return resourceService.list(category, from, to, isAdmin, pageable);
+    // 空文字は未指定として扱う。それ以外は前後の空白も含めてそのまま渡す。
+    String normalizedKeyword = (keyword == null || keyword.isEmpty()) ? null : keyword;
+    return resourceService.list(category, normalizedKeyword, from, to, isAdmin, pageable);
   }
 
   /**
