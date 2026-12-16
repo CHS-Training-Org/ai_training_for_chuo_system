@@ -204,3 +204,11 @@ timestamp: 2026-08-29
 **Context**: Build and Test 承認。AI-DLC ワークフロー完了。
 
 ---
+
+## ワークフロー完了後 - AI レビュー（観点 2 NG）への対応
+**Timestamp**: 2026-12-16T11:30:00Z
+**User Input**: （PR #226 の AI レビューの結果の貼り付け。観点 2 の判定は NG: フォームの keyword 付与（ResourceFilterForm.tsx）と 0 件時の文言の分岐（page.tsx）にテストがない、という指摘。OK にする条件として、フォームのコンポーネントテストの追加が示されていた）
+**AI Response**: 指摘に対応し、frontend/tests/unit/resources/ResourceFilterForm.test.tsx（7 件）と resources-page.test.tsx（5 件）を追加した。実装コードは変更していない。「処理を取り消したらテストが失敗するか」を実際に確かめるため、5 通りの破壊（keyword 付与の削除、空文字でも付与、trim の追加、0 件文言の分岐を戻す、page が keyword を渡さない）を一時的に行い、すべてでテストが失敗すること、元に戻すと pass することを確認した。frontend は 12 ファイル 95 件がすべて pass、lint / format:check / tsc も成功。code-summary.md、build-and-test-summary.md、unit-test-instructions.md を更新した。コミット・push は、ユーザーの指示があるまで行わない。
+**Context**: Build and Test 完了後の追加対応。AI-DLC のステージには含まれない（PR のレビュー指摘への対応）。
+
+---

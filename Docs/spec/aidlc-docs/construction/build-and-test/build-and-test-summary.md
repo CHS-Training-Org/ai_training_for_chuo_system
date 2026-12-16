@@ -23,7 +23,7 @@
 ### Unit Tests
 - **backend**（`./gradlew cleanTest test`）: 139 件、pass 139、failed 0、skipped 0
   - 本件で追加・変更: `ResourceServiceTest` の一覧（`List_`）9 件、`ResourceControllerTest` 32 件
-- **frontend**（`pnpm test`）: 10 ファイル 83 件、pass 83、failed 0
+- **frontend**（`pnpm test`）: 12 ファイル 95 件、pass 95、failed 0
 - **Coverage**: 計測なし
 - **Status**: Pass
 
@@ -55,7 +55,7 @@
 
 ## Overall Status
 - **Build**: 成功（docs ビルドを除く）
-- **All Tests**: Pass（139 件と 83 件）
+- **All Tests**: Pass（139 件と 95 件）
 - **Ready for Operations**: Yes。ただし、docs ビルドの実行と、画面での確認が残っている
 
 ## Next Steps

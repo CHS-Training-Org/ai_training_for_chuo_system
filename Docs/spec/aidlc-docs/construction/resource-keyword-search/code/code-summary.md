@@ -25,6 +25,8 @@ Functional Design（BR-01〜12）と Code Generation 計画（10 ステップ）
 - Modified: `backend/src/test/java/com/example/bookflow/application/ResourceServiceTest.java` - 既存の `list` 呼び出し 4 か所に引数を追加。追加: `Specification` 経路の使用、既存の派生クエリが呼ばれないこと、空白だけのキーワードが trim されないこと、期間指定との併用
 - Modified: `backend/src/test/java/com/example/bookflow/presentation/ResourceControllerTest.java` - H2 の結合テスト。追加: 名称一致、説明一致（大文字小文字違い）、説明が null の行、カテゴリとの AND、期間指定との併用、一般ユーザーと ADMIN の違い、`%` `_` `\` のリテラル扱い、空文字は未指定、空白のみと末尾の空白
 - Modified: `frontend/tests/unit/server/actions/resources.test.ts` - `keyword` がクエリに載る、未指定または空文字のときは載らない、空白を含む値が trim されずに渡る
+- Created: `frontend/tests/unit/resources/ResourceFilterForm.test.tsx` - フォームのコンポーネントテスト（キーワードを入力して送信すると `keyword` が URL に付く、空にすると付かない、空白を trim しない、リセット）。AI レビュー（観点 2）の指摘を受けて追加
+- Created: `frontend/tests/unit/resources/resources-page.test.tsx` - ページのテスト（0 件時の文言の出し分け、`keyword` の受け渡しと入力欄の初期値）。同上
 
 ## 確認済み（生成時）
 
