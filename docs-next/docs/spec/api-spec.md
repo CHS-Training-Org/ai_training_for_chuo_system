@@ -10,7 +10,7 @@ audience: 学習者・運営者
 references:
   - ./requirements.md
   - ./er-diagram.md
-last_updated: '2026-11-07T00:00:00+09:00'
+last_updated: '2026-12-20T00:00:00+09:00'
 ---
 
 # REST API 仕様書
@@ -164,7 +164,7 @@ Spring Data の `Page<T>` をそのまま JSON 化して返却する。
 
 | メソッド | パス | 概要 | 権限 |
 |--------|------|------|------|
-| GET | `/api/resources` | リソース一覧（カテゴリ・空き日時でフィルタ可） | 全ロール |
+| GET | `/api/resources` | リソース一覧（カテゴリ・キーワード・空き日時でフィルタ可） | 全ロール |
 | POST | `/api/resources` | リソース登録 | ADMIN |
 | GET | `/api/resources/{id}` | リソース詳細 | 全ロール |
 | PUT | `/api/resources/{id}` | リソース更新 | ADMIN |
@@ -260,7 +260,7 @@ Authorization: Bearer <JWT>
 #### リクエスト
 
 ```http
-GET /api/resources?category=ROOM&from=2025-06-01T09:00:00&to=2025-06-01T18:00:00&page=0&size=20
+GET /api/resources?category=ROOM&keyword=%E4%BC%9A%E8%AD%B0&from=2025-06-01T09:00:00&to=2025-06-01T18:00:00&page=0&size=20
 Authorization: Bearer <JWT>
 ```
 
@@ -269,12 +269,15 @@ Authorization: Bearer <JWT>
 | パラメータ | 型 | 必須 | 説明 |
 |------------|-----|------|------|
 | `category` | string | ❌ | `ROOM` / `EQUIPMENT` / `VEHICLE` でフィルタ |
+| `keyword` | string | ❌ | リソース名（`name`）・説明（`description`）への部分一致検索 |
 | `from` | TIMESTAMP | ❌ | 空き確認の開始日時（`to` と同時指定必須） |
 | `to` | TIMESTAMP | ❌ | 空き確認の終了日時（`from` と同時指定必須） |
 | `page` | integer | ❌ | ページ番号（デフォルト 0） |
 | `size` | integer | ❌ | 1 ページあたりの件数（デフォルト 20） |
 
 > `from` / `to` を指定した場合、当該時間帯に `status IN ('PENDING', 'APPROVED')` の予約が存在しないリソースのみを返す（占有中のリソースは結果から除外される）。片方のみ指定した場合は `400 Bad Request`（`code: VALIDATION_ERROR`）。ADMIN は `is_active = false` のリソースも含む。
+
+> **キーワード検索**：`keyword` は前後の空白（全角スペースを含む）を除去してから評価し、空文字・空白のみ（全角スペースのみを含む）の場合は指定なしと同じ扱い（全件対象）とする。検索対象は `name` と `description` のみで、どちらかに部分一致すれば該当する（`description` が null のリソースは `name` のみで判定する）。英字の大文字小文字は区別しない。ひらがな・カタカナ、全角・半角は同一視しない。`%` `_` `\` を含め、入力された文字はすべて通常の文字として検索する。空白で区切った複数の語も分割せず、1 つの文字列として一致を判定する。`keyword` の長さに独自の制限は設けない。`category`・`from` / `to`・ロールによる `is_active` の制御とは AND 条件で組み合わせ、ページングは絞り込み後の件数に対して行う。`keyword` を指定しない場合の動作は従来と変わらない。
 
 #### レスポンス（200 OK）
 
