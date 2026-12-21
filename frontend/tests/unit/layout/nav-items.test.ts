@@ -12,7 +12,7 @@ describe("navItemsForRole", () => {
   // APPROVER / ADMIN のみ
   const approverHrefs = ["/approvals"];
   // ADMIN のみ
-  const adminHrefs = ["/admin/resources", "/admin/users"];
+  const adminHrefs = ["/admin/resources", "/admin/users", "/admin/statistics"];
 
   it("未認証（null）の場合は空配列を返す", () => {
     expect(navItemsForRole(null)).toEqual([]);
@@ -84,10 +84,14 @@ describe("navItemsForRole", () => {
       }
     });
 
-    it("管理者メニュー（/admin/resources・/admin/users）が表示される", () => {
+    it("管理者メニュー（/admin/resources・/admin/users・/admin/statistics）が表示される", () => {
       for (const href of adminHrefs) {
         expect(hrefs).toContain(href);
       }
+    });
+
+    it("「利用実績」のラベルで /admin/statistics へのリンクが表示される", () => {
+      expect(items).toContainEqual({ label: "利用実績", href: "/admin/statistics" });
     });
   });
 

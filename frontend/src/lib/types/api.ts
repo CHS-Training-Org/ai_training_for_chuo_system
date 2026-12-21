@@ -104,6 +104,17 @@ export const AvailabilitySlotSchema = z.object({
 });
 export type AvailabilitySlot = z.infer<typeof AvailabilitySlotSchema>;
 
+/** リソース別の利用実績（/api/statistics/resources、api-spec.md §統計） */
+export const ResourceUsageResponseSchema = z.object({
+  resourceId: z.string().uuid(),
+  resourceName: z.string(),
+  category: ResourceCategorySchema,
+  isActive: z.boolean(),
+  reservationCount: z.number().int().nonnegative(),
+  totalMinutes: z.number().int().nonnegative(),
+});
+export type ResourceUsageResponse = z.infer<typeof ResourceUsageResponseSchema>;
+
 // ---------------------------------------------------------------------------
 // ReservationResponse (api-spec.md §予約)
 // ---------------------------------------------------------------------------
