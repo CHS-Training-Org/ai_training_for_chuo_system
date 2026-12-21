@@ -1,5 +1,6 @@
 package com.example.bookflow.domain;
 
+import java.time.LocalDateTime;
 import java.util.Collection;
 import java.util.List;
 import java.util.UUID;
@@ -108,4 +109,28 @@ public interface ReservationRepository extends JpaRepository<Reservation, UUID> 
       countQuery = "SELECT count(r) FROM Reservation r WHERE r.status IN :statuses")
   Page<Reservation> findByStatusInFetch(
       @Param("statuses") Collection<ReservationStatus> statuses, Pageable pageable);
+
+  // ---------------------------------------------------------------------------
+  // 利用実績の集計（UC-10）
+  // ---------------------------------------------------------------------------
+
+  /**
+   * 指定ステータスの予約のうち、期間 {@code [from, to)} と重なるものを返す（resource を JOIN FETCH）。
+   *
+   * <p>重なりの条件は半開区間で、隣接するだけの予約（{@code endAt == from} や {@code startAt == to}）は含まない。 {@link
+   * com.example.bookflow.application.ResourceService} の重複判定と同じ条件。期間内への切り詰めと集計は {@link
+   * com.example.bookflow.application.StatisticsService} が行う。
+   *
+   * @param status 対象ステータス（利用実績では {@link ReservationStatus#APPROVED}）
+   * @param from 期間の開始日時（含む）
+   * @param to 期間の終了日時（含まない）
+   * @return 期間と重なる予約のリスト
+   */
+  @Query(
+      "SELECT r FROM Reservation r JOIN FETCH r.resource"
+          + " WHERE r.status = :status AND r.startAt < :to AND r.endAt > :from")
+  List<Reservation> findOverlappingByStatusFetch(
+      @Param("status") ReservationStatus status,
+      @Param("from") LocalDateTime from,
+      @Param("to") LocalDateTime to);
 }
