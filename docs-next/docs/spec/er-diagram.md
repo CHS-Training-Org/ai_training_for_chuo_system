@@ -10,7 +10,7 @@ audience: 学習者・運営者
 references:
   - ./requirements.md
   - backend/src/main/resources/db/migration/V001__create_initial_schema.sql
-last_updated: '2026-11-07T00:00:00+09:00'
+last_updated: '2026-12-22T11:30:05+09:00'
 ---
 
 # ER 図
@@ -75,6 +75,10 @@ last_updated: '2026-11-07T00:00:00+09:00'
 | `status` | `VARCHAR(20)` | NOT NULL / CHECK (`DRAFT` / `PENDING` / `APPROVED` / `REJECTED` / `CANCELLED`) | **DB DEFAULT なし**（アプリ層で設定）。`DRAFT` はベース実装では未使用（拡張課題用の予約値。[requirements.md](./requirements.md) の「予約申請」セクション参照） |
 | `created_at` | `TIMESTAMP` | NOT NULL / DEFAULT CURRENT_TIMESTAMP | |
 | `updated_at` | `TIMESTAMP` | NOT NULL / DEFAULT CURRENT_TIMESTAMP | |
+| `recurrence_type` | `VARCHAR(20)` | NOT NULL / DEFAULT `'NONE'` / CHECK (`NONE` / `WEEKLY` / `MONTHLY`) | 繰り返しの種類（`V002` で追加）。繰り返さない予約は `NONE`。既存の予約は `NONE` になる |
+| `recurrence_until` | `DATE` | NULL 可 | 繰り返しの終了日（`V002` で追加）。`NONE` のときは NULL |
+
+> **繰り返し予約**：繰り返しで一括作成した予約は、1 件ずつ独立した予約として保存され、すべての予約に同じ `recurrence_type` と `recurrence_until` を持つ。同じ繰り返しの予約を、グループとして識別するカラムやテーブル（`series_id` など）は持たない。
 
 > **重複予約防止**：同一リソース・同一時間帯に `status IN ('PENDING', 'APPROVED')` の予約が複数存在することを禁止する。V001 に専用 DB 制約はないため**アプリ層（Service）での排他制御**が実装責務。
 

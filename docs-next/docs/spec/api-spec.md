@@ -10,7 +10,7 @@ audience: 学習者・運営者
 references:
   - ./requirements.md
   - ./er-diagram.md
-last_updated: '2026-12-16T14:11:53+09:00'
+last_updated: '2026-12-22T11:30:05+09:00'
 ---
 
 # REST API 仕様書
@@ -554,7 +554,9 @@ Content-Type: application/json
   "startAt": "2025-06-02T10:00:00",
   "endAt": "2025-06-02T12:00:00",
   "purpose": "週次ミーティング",
-  "attendeesCount": 5
+  "attendeesCount": 5,
+  "recurrenceType": "WEEKLY",
+  "recurrenceUntil": "2025-07-28"
 }
 ```
 
@@ -567,9 +569,25 @@ Content-Type: application/json
 | `endAt` | TIMESTAMP | ✅ | `endAt > startAt`（違反時は `422`・`code: VALIDATION_ERROR`） |
 | `purpose` | string | ✅ | 255 文字以内 |
 | `attendeesCount` | integer / null | ❌ | 1 以上 |
+| `recurrenceType` | string | ❌ | `NONE` / `WEEKLY` / `MONTHLY`。未指定は `NONE`（従来どおり 1 件の予約） |
+| `recurrenceUntil` | date（`YYYY-MM-DD`） | 繰り返しのとき ✅ | 繰り返し（`WEEKLY` / `MONTHLY`）のときは必須で、`startAt` の日付以降。違反時は `422`・`code: VALIDATION_ERROR`。`NONE` のときは無視される |
+
+#### 繰り返し予約
+
+`recurrenceType` に `WEEKLY` または `MONTHLY` を指定すると、1 回の申請で複数の予約を一括作成する。
+
+- **毎週（`WEEKLY`）**：`startAt` から 7 日ごとに、同じ曜日・同じ時刻の予約を作る。
+- **毎月（`MONTHLY`）**：`startAt` から 1 か月ごとに、同じ日・同じ時刻の予約を作る。その月に同じ日がない場合は、その月の末日に寄せる。2 か月目以降は、毎回、最初の `startAt` を基準に計算する（1 月 31 日なら、2 月 28 日（うるう年は 29 日）、3 月 31 日、4 月 30 日）。
+- 開始日時の日付が `recurrenceUntil` 以前のものを、すべて作る（`recurrenceUntil` の当日を含める）。2 件目以降の終了日時は、`startAt` と `endAt` の差（所要時間）を、その開始日時に足した時刻とする。
+- 一括で作れるのは最大 20 件（20 件ちょうどは可）。生成する件数が 20 件を超える場合は、予約を 1 件も作らず、`422`（`code: "VALIDATION_ERROR"`）を返す。
+- 1 件でも重複（既存の予約との重複、または生成した予約どうしの重複）がある場合は、予約を 1 件も作らず、`409 Conflict`（`code: "RESERVATION_CONFLICT"`）を返す（全件ロールバック）。
+- 作成した予約は、それぞれ独立した予約として管理される（個別に変更・キャンセルできる）。承認が必要なリソースでは、予約 1 件ごとに承認ステップが作られる。
+- 作成した予約のすべてに、同じ `recurrenceType` と `recurrenceUntil` が保存される。
 
 #### レスポンス（201 Created）
 
+- 繰り返さない場合（`recurrenceType` が未指定または `NONE`）：従来どおり、単一の予約のオブジェクトを返す。
+- 繰り返す場合（`WEEKLY` / `MONTHLY`）：作成した予約の配列を、開始日時の昇順で返す。各要素は、単一の場合の予約のオブジェクトと同じ形。
 - `requires_approval = false` の場合：`status = "APPROVED"`（即時確定）
 - `requires_approval = true` の場合：`status = "PENDING"`（承認待ち）。同時に承認ステップ（`approval_steps`・`step_order = 1`）を 1 件生成し、`role = 'APPROVER'` のユーザーを承認者として割り当てる（割当ルールの詳細は [requirements.md の UC-05](./requirements.md#uc-05) を参照）。APPROVER ロールのユーザーが存在しない場合は `422`（`code: APPROVER_NOT_AVAILABLE`）
 
@@ -590,7 +608,42 @@ Content-Type: application/json
 }
 ```
 
-重複予約の場合は `409 Conflict`（`code: "RESERVATION_CONFLICT"`）を返す。
+繰り返す場合の応答例（`recurrenceType = WEEKLY`、`recurrenceUntil = 2025-06-09`。2 件）：
+
+```json
+[
+  {
+    "id": "550e8400-e29b-41d4-a716-446655440030",
+    "resourceId": "550e8400-e29b-41d4-a716-446655440020",
+    "resourceName": "第1会議室",
+    "requesterId": "550e8400-e29b-41d4-a716-446655440001",
+    "requesterName": "山田 太郎",
+    "startAt": "2025-06-02T10:00:00",
+    "endAt": "2025-06-02T12:00:00",
+    "purpose": "週次ミーティング",
+    "attendeesCount": 5,
+    "status": "APPROVED",
+    "createdAt": "2025-06-01T09:00:00",
+    "updatedAt": "2025-06-01T09:00:00"
+  },
+  {
+    "id": "550e8400-e29b-41d4-a716-446655440031",
+    "resourceId": "550e8400-e29b-41d4-a716-446655440020",
+    "resourceName": "第1会議室",
+    "requesterId": "550e8400-e29b-41d4-a716-446655440001",
+    "requesterName": "山田 太郎",
+    "startAt": "2025-06-09T10:00:00",
+    "endAt": "2025-06-09T12:00:00",
+    "purpose": "週次ミーティング",
+    "attendeesCount": 5,
+    "status": "APPROVED",
+    "createdAt": "2025-06-01T09:00:00",
+    "updatedAt": "2025-06-01T09:00:00"
+  }
+]
+```
+
+重複予約の場合は `409 Conflict`（`code: "RESERVATION_CONFLICT"`）を返す。繰り返しで、生成する件数が 20 件を超える場合は `422`（`code: "VALIDATION_ERROR"`、メッセージ「一括で登録できるのは 20 件までです。指定された終了日では 20 件を超えるため、登録できません。終了日を見直してください。」）を返す。
 
 ---
 
