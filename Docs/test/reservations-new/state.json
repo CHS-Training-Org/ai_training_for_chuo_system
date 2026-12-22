@@ -1,0 +1,147 @@
+{
+  "slug": "reservations-new",
+  "screen": "/reservations/new",
+  "created_at": "2026-12-22T04:46:15.371Z",
+  "stages": {
+    "perspectives": {
+      "status": "confirmed",
+      "updated_at": "2026-12-22T05:19:39.787Z",
+      "confirmed_at": "2026-12-22T05:19:39.787Z",
+      "answers": {
+        "RSV-NEW-Q-001": {
+          "choice": "A",
+          "text": "含めない（画面仕様書の記述に合わせる）",
+          "at": "2026-12-22T05:18:22.203Z"
+        }
+      },
+      "confirmed_hash": "34ae6050753fa3f3"
+    },
+    "cases": {
+      "status": "confirmed",
+      "updated_at": "2026-12-22T05:22:43.322Z",
+      "confirmed_at": "2026-12-22T05:22:43.322Z",
+      "confirmed_hash": "c7a573e5ead41fb6"
+    },
+    "code": {
+      "status": "confirmed",
+      "updated_at": "2026-12-22T05:53:22.602Z",
+      "confirmed_at": "2026-12-22T05:53:22.602Z",
+      "confirmed_hash": "66fef9ddc403b991"
+    }
+  },
+  "log": [
+    {
+      "at": "2026-12-22T04:46:15.376Z",
+      "by": "ai",
+      "stage": null,
+      "action": "init",
+      "note": "/reservations/new のワークフローを開始"
+    },
+    {
+      "at": "2026-12-22T04:49:07.721Z",
+      "by": "ai",
+      "stage": "perspectives",
+      "action": "ai_output",
+      "note": "観点のたたき台を出力"
+    },
+    {
+      "at": "2026-12-22T05:18:22.203Z",
+      "by": "learner",
+      "stage": "perspectives",
+      "action": "return",
+      "note": "指摘しました\n仕様の矛盾への回答：RSV-NEW-Q-001 は A（含めない（画面仕様書の記述に合わせる））"
+    },
+    {
+      "at": "2026-12-22T05:18:55.016Z",
+      "by": "ai",
+      "stage": "perspectives",
+      "action": "ai_output",
+      "note": "差し戻しを反映：RSV-NEW-Q-001 の回答 A に沿って、管理者の選択肢に無効なリソースが含まれないことを RSV-NEW-VP-054 として追加した"
+    },
+    {
+      "at": "2026-12-22T05:19:39.790Z",
+      "by": "learner",
+      "stage": "perspectives",
+      "action": "confirm",
+      "note": ""
+    },
+    {
+      "at": "2026-12-22T05:21:12.686Z",
+      "by": "ai",
+      "stage": "cases",
+      "action": "ai_output",
+      "note": "試験ケースを出力"
+    },
+    {
+      "at": "2026-12-22T05:22:43.322Z",
+      "by": "learner",
+      "stage": "cases",
+      "action": "confirm",
+      "note": ""
+    },
+    {
+      "at": "2026-12-22T05:30:35.933Z",
+      "by": "ai",
+      "stage": "code",
+      "action": "ai_output",
+      "note": "テストコードを作って流した（パス 52 件、フェイル 2 件）"
+    },
+    {
+      "at": "2026-12-22T05:44:52.297Z",
+      "by": "learner",
+      "stage": "code",
+      "action": "return",
+      "note": "フェイルしたケースの判断：\nRSV-NEW-TC-005：テストの誤り（根拠：画面だけで見ると正しく動作してます）\nRSV-NEW-TC-007：テストの誤り（根拠：画面だけで見ると正しく動作してます）",
+      "judgments": {
+        "RSV-NEW-TC-005": {
+          "kind": "test",
+          "basis": "画面だけで見ると正しく動作してます"
+        },
+        "RSV-NEW-TC-007": {
+          "kind": "test",
+          "basis": "画面だけで見ると正しく動作してます"
+        }
+      }
+    },
+    {
+      "at": "2026-12-22T05:48:18.333Z",
+      "by": "ai",
+      "stage": "code",
+      "action": "ai_output",
+      "note": "差し戻しを反映：TC-005 と TC-007 で、画面を撮るときに選択肢が閉じないように直した（パス 53 件、フェイル 1 件）"
+    },
+    {
+      "at": "2026-12-22T05:52:09.133Z",
+      "by": "learner",
+      "stage": "code",
+      "action": "return",
+      "note": "フェイルしたケースの判断：\nRSV-NEW-TC-007：仕様の仮回答による（根拠：リソース処理は入っていないはずなので問題ない認識です）",
+      "judgments": {
+        "RSV-NEW-TC-007": {
+          "kind": "tentative",
+          "basis": "リソース処理は入っていないはずなので問題ない認識です"
+        }
+      }
+    },
+    {
+      "at": "2026-12-22T05:52:26.492Z",
+      "by": "ai",
+      "stage": "code",
+      "action": "ai_output",
+      "note": "差し戻しを確認：TC-007 は「仕様の仮回答による」との判断で、直す指摘がないため、テストコードは変えず、流し直していない（パス 53 件、フェイル 1 件）"
+    },
+    {
+      "at": "2026-12-22T05:53:22.602Z",
+      "by": "learner",
+      "stage": "code",
+      "action": "confirm",
+      "note": "フェイルしたケースの判断：\nRSV-NEW-TC-007：仕様の仮回答による（根拠：リソース処理は入っていないはずなので問題ない認識です）",
+      "judgments": {
+        "RSV-NEW-TC-007": {
+          "kind": "tentative",
+          "basis": "リソース処理は入っていないはずなので問題ない認識です"
+        }
+      }
+    }
+  ]
+}

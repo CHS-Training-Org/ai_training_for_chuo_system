@@ -1,0 +1,2398 @@
+{
+  "runAt": "2026-12-22T05:48:10.771Z",
+  "runId": "mxya54n0",
+  "specHash": "9d02afa6f12fce5b",
+  "exitCode": 1,
+  "totals": {
+    "tests": 54,
+    "passed": 53,
+    "failed": 1,
+    "byKind": {
+      "pass": 53,
+      "assert": 1,
+      "stopped": 0,
+      "setup": 0,
+      "env": 0,
+      "not_run": 0
+    }
+  },
+  "cases": {
+    "RSV-NEW-TC-001": {
+      "status": "passed",
+      "title": "RSV-NEW-TC-001 MEMBER でサインインして開くと、予約申請フォームが表示される",
+      "durationMs": 3600,
+      "error": "",
+      "errors": [],
+      "evidence": [
+        {
+          "kind": "evidence",
+          "label": "予約申請フォーム",
+          "file": "RSV-NEW-TC-001-1.png"
+        }
+      ],
+      "values": [
+        {
+          "label": "ロール",
+          "value": "一般社員（MEMBER）"
+        }
+      ]
+    },
+    "RSV-NEW-TC-002": {
+      "status": "passed",
+      "title": "RSV-NEW-TC-002 APPROVER でサインインして開くと、予約申請フォームが表示される",
+      "durationMs": 1705,
+      "error": "",
+      "errors": [],
+      "evidence": [
+        {
+          "kind": "evidence",
+          "label": "予約申請フォーム",
+          "file": "RSV-NEW-TC-002-1.png"
+        }
+      ],
+      "values": [
+        {
+          "label": "ロール",
+          "value": "承認者（APPROVER）"
+        }
+      ]
+    },
+    "RSV-NEW-TC-003": {
+      "status": "passed",
+      "title": "RSV-NEW-TC-003 ADMIN でサインインして開くと、予約申請フォームが表示される",
+      "durationMs": 1784,
+      "error": "",
+      "errors": [],
+      "evidence": [
+        {
+          "kind": "evidence",
+          "label": "予約申請フォーム",
+          "file": "RSV-NEW-TC-003-1.png"
+        }
+      ],
+      "values": [
+        {
+          "label": "ロール",
+          "value": "管理者（ADMIN）"
+        }
+      ]
+    },
+    "RSV-NEW-TC-004": {
+      "status": "passed",
+      "title": "RSV-NEW-TC-004 開いた直後は「繰り返さない」が選ばれ、繰り返しの終了日の欄が表示されない",
+      "durationMs": 1664,
+      "error": "",
+      "errors": [],
+      "evidence": [
+        {
+          "kind": "evidence",
+          "label": "予約申請フォームの繰り返しの欄",
+          "file": "RSV-NEW-TC-004-1.png"
+        }
+      ],
+      "values": [
+        {
+          "label": "ロール",
+          "value": "一般社員（MEMBER）"
+        }
+      ]
+    },
+    "RSV-NEW-TC-005": {
+      "status": "passed",
+      "title": "RSV-NEW-TC-005 MEMBER の選択肢に、有効なリソースが含まれ、無効なリソースが含まれない",
+      "durationMs": 1773,
+      "error": "",
+      "errors": [],
+      "evidence": [
+        {
+          "kind": "evidence",
+          "label": "リソース選択の選択肢",
+          "file": "RSV-NEW-TC-005-1.png"
+        }
+      ],
+      "values": [
+        {
+          "label": "有効なリソース（RSV-NEW-D-01）",
+          "value": "プロジェクターA"
+        },
+        {
+          "label": "無効なリソース（RSV-NEW-D-03）",
+          "value": "[e2e] 無効なリソース"
+        }
+      ]
+    },
+    "RSV-NEW-TC-006": {
+      "status": "passed",
+      "title": "RSV-NEW-TC-006 リソース詳細から開くと、そのリソースが初期値として選ばれている",
+      "durationMs": 2854,
+      "error": "",
+      "errors": [],
+      "evidence": [
+        {
+          "kind": "evidence",
+          "label": "予約申請フォームのリソース選択欄",
+          "file": "RSV-NEW-TC-006-1.png"
+        }
+      ],
+      "values": [
+        {
+          "label": "リソース（RSV-NEW-D-01）",
+          "value": "プロジェクターA"
+        }
+      ]
+    },
+    "RSV-NEW-TC-007": {
+      "status": "failed",
+      "title": "RSV-NEW-TC-007 ADMIN の選択肢に、無効なリソースが含まれない",
+      "durationMs": 6795,
+      "error": "リソース選択の選択肢に、無効なリソースが含まれていない",
+      "errors": [
+        {
+          "message": "リソース選択の選択肢に、無効なリソースが含まれていない",
+          "assert": true,
+          "expected": "0",
+          "received": "1"
+        }
+      ],
+      "evidence": [
+        {
+          "kind": "evidence",
+          "label": "リソース選択の選択肢",
+          "file": "RSV-NEW-TC-007-1.png"
+        },
+        {
+          "kind": "failure",
+          "label": "フェイルした時点の画面",
+          "file": "RSV-NEW-TC-007-2.png"
+        }
+      ],
+      "values": [
+        {
+          "label": "有効なリソース（RSV-NEW-D-01）",
+          "value": "プロジェクターA"
+        },
+        {
+          "label": "無効なリソース（RSV-NEW-D-03）",
+          "value": "[e2e] 無効なリソース"
+        }
+      ]
+    },
+    "RSV-NEW-TC-008": {
+      "status": "passed",
+      "title": "RSV-NEW-TC-008 リソースを選ばずに申請すると、申請できない",
+      "durationMs": 2779,
+      "error": "",
+      "errors": [],
+      "evidence": [
+        {
+          "kind": "evidence",
+          "label": "「予約を申請する」を押した直後の予約申請フォーム",
+          "file": "RSV-NEW-TC-008-1.png"
+        },
+        {
+          "kind": "evidence",
+          "label": "マイ予約一覧",
+          "file": "RSV-NEW-TC-008-2.png"
+        }
+      ],
+      "values": [
+        {
+          "label": "リソース",
+          "value": "（空欄）"
+        },
+        {
+          "label": "開始日時",
+          "value": "2027/3/13 8:00:00"
+        },
+        {
+          "label": "終了日時",
+          "value": "2027/3/13 9:00:00"
+        },
+        {
+          "label": "利用目的",
+          "value": "[e2e] RSV-NEW-TC-008 リソースを選ばずに申請すると、申請できない (mxya54n0, reservations-new.spec.ts, リソース選択)"
+        },
+        {
+          "label": "参加人数",
+          "value": "2"
+        }
+      ]
+    },
+    "RSV-NEW-TC-009": {
+      "status": "passed",
+      "title": "RSV-NEW-TC-009 開始日時を入力せずに申請すると、申請できない",
+      "durationMs": 2723,
+      "error": "",
+      "errors": [],
+      "evidence": [
+        {
+          "kind": "evidence",
+          "label": "「予約を申請する」を押した直後の予約申請フォーム",
+          "file": "RSV-NEW-TC-009-1.png"
+        },
+        {
+          "kind": "evidence",
+          "label": "マイ予約一覧",
+          "file": "RSV-NEW-TC-009-2.png"
+        }
+      ],
+      "values": [
+        {
+          "label": "リソース（RSV-NEW-D-01）",
+          "value": "プロジェクターA"
+        },
+        {
+          "label": "開始日時",
+          "value": "（空欄）"
+        },
+        {
+          "label": "終了日時",
+          "value": "2027/1/2 17:00:00"
+        },
+        {
+          "label": "利用目的",
+          "value": "[e2e] RSV-NEW-TC-009 開始日時を入力せずに申請すると、申請できない (mxya54n0, reservations-new.spec.ts, 開始日時・終了日時)"
+        },
+        {
+          "label": "参加人数",
+          "value": "2"
+        }
+      ]
+    },
+    "RSV-NEW-TC-010": {
+      "status": "passed",
+      "title": "RSV-NEW-TC-010 終了日時を入力せずに申請すると、申請できない",
+      "durationMs": 2478,
+      "error": "",
+      "errors": [],
+      "evidence": [
+        {
+          "kind": "evidence",
+          "label": "「予約を申請する」を押した直後の予約申請フォーム",
+          "file": "RSV-NEW-TC-010-1.png"
+        },
+        {
+          "kind": "evidence",
+          "label": "マイ予約一覧",
+          "file": "RSV-NEW-TC-010-2.png"
+        }
+      ],
+      "values": [
+        {
+          "label": "リソース（RSV-NEW-D-01）",
+          "value": "プロジェクターA"
+        },
+        {
+          "label": "開始日時",
+          "value": "2027/1/11 8:00:00"
+        },
+        {
+          "label": "終了日時",
+          "value": "（空欄）"
+        },
+        {
+          "label": "利用目的",
+          "value": "[e2e] RSV-NEW-TC-010 終了日時を入力せずに申請すると、申請できない (mxya54n0, reservations-new.spec.ts, 開始日時・終了日時)"
+        },
+        {
+          "label": "参加人数",
+          "value": "2"
+        }
+      ]
+    },
+    "RSV-NEW-TC-011": {
+      "status": "passed",
+      "title": "RSV-NEW-TC-011 終了日時を開始日時より前にすると、申請できない",
+      "durationMs": 2444,
+      "error": "",
+      "errors": [],
+      "evidence": [
+        {
+          "kind": "evidence",
+          "label": "「予約を申請する」を押した直後の予約申請フォーム",
+          "file": "RSV-NEW-TC-011-1.png"
+        },
+        {
+          "kind": "evidence",
+          "label": "マイ予約一覧",
+          "file": "RSV-NEW-TC-011-2.png"
+        }
+      ],
+      "values": [
+        {
+          "label": "リソース（RSV-NEW-D-01）",
+          "value": "プロジェクターA"
+        },
+        {
+          "label": "開始日時",
+          "value": "2027/3/2 12:30:00"
+        },
+        {
+          "label": "終了日時",
+          "value": "2027/3/2 12:00:00"
+        },
+        {
+          "label": "利用目的",
+          "value": "[e2e] RSV-NEW-TC-011 終了日時を開始日時より前にすると、申請できない (mxya54n0, reservations-new.spec.ts, 開始日時・終了日時)"
+        },
+        {
+          "label": "参加人数",
+          "value": "2"
+        }
+      ]
+    },
+    "RSV-NEW-TC-012": {
+      "status": "passed",
+      "title": "RSV-NEW-TC-012 終了日時を開始日時と同じにすると、申請できない",
+      "durationMs": 2582,
+      "error": "",
+      "errors": [],
+      "evidence": [
+        {
+          "kind": "evidence",
+          "label": "「予約を申請する」を押した直後の予約申請フォーム",
+          "file": "RSV-NEW-TC-012-1.png"
+        },
+        {
+          "kind": "evidence",
+          "label": "マイ予約一覧",
+          "file": "RSV-NEW-TC-012-2.png"
+        }
+      ],
+      "values": [
+        {
+          "label": "リソース（RSV-NEW-D-01）",
+          "value": "プロジェクターA"
+        },
+        {
+          "label": "開始日時",
+          "value": "2027/3/16 0:00:00"
+        },
+        {
+          "label": "終了日時",
+          "value": "2027/3/16 0:00:00"
+        },
+        {
+          "label": "利用目的",
+          "value": "[e2e] RSV-NEW-TC-012 終了日時を開始日時と同じにすると、申請できない (mxya54n0, reservations-new.spec.ts, 開始日時・終了日時)"
+        },
+        {
+          "label": "参加人数",
+          "value": "2"
+        }
+      ]
+    },
+    "RSV-NEW-TC-013": {
+      "status": "passed",
+      "title": "RSV-NEW-TC-013 終了日時を開始日時より後にすると、申請できる",
+      "durationMs": 2496,
+      "error": "",
+      "errors": [],
+      "evidence": [
+        {
+          "kind": "evidence",
+          "label": "マイ予約一覧",
+          "file": "RSV-NEW-TC-013-1.png"
+        }
+      ],
+      "values": [
+        {
+          "label": "リソース（RSV-NEW-D-01）",
+          "value": "プロジェクターA"
+        },
+        {
+          "label": "開始日時",
+          "value": "2027/2/3 0:00:00"
+        },
+        {
+          "label": "終了日時",
+          "value": "2027/2/3 1:00:00"
+        },
+        {
+          "label": "利用目的",
+          "value": "[e2e] RSV-NEW-TC-013 終了日時を開始日時より後にすると、申請できる (mxya54n0, reservations-new.spec.ts, 開始日時・終了日時)"
+        },
+        {
+          "label": "参加人数",
+          "value": "2"
+        }
+      ]
+    },
+    "RSV-NEW-TC-014": {
+      "status": "passed",
+      "title": "RSV-NEW-TC-014 利用目的を入力せずに申請すると、申請できない",
+      "durationMs": 2490,
+      "error": "",
+      "errors": [],
+      "evidence": [
+        {
+          "kind": "evidence",
+          "label": "「予約を申請する」を押した直後の予約申請フォーム",
+          "file": "RSV-NEW-TC-014-1.png"
+        },
+        {
+          "kind": "evidence",
+          "label": "マイ予約一覧",
+          "file": "RSV-NEW-TC-014-2.png"
+        }
+      ],
+      "values": [
+        {
+          "label": "リソース（RSV-NEW-D-01）",
+          "value": "プロジェクターA"
+        },
+        {
+          "label": "開始日時",
+          "value": "2027/1/9 16:00:00"
+        },
+        {
+          "label": "終了日時",
+          "value": "2027/1/9 17:00:00"
+        },
+        {
+          "label": "利用目的",
+          "value": "（空欄）"
+        },
+        {
+          "label": "参加人数",
+          "value": "2"
+        }
+      ]
+    },
+    "RSV-NEW-TC-015": {
+      "status": "passed",
+      "title": "RSV-NEW-TC-015 参加人数を入力せずに申請しても、申請できる",
+      "durationMs": 3152,
+      "error": "",
+      "errors": [],
+      "evidence": [
+        {
+          "kind": "evidence",
+          "label": "マイ予約一覧",
+          "file": "RSV-NEW-TC-015-1.png"
+        }
+      ],
+      "values": [
+        {
+          "label": "リソース（RSV-NEW-D-01）",
+          "value": "プロジェクターA"
+        },
+        {
+          "label": "開始日時",
+          "value": "2027/2/19 10:00:00"
+        },
+        {
+          "label": "終了日時",
+          "value": "2027/2/19 11:00:00"
+        },
+        {
+          "label": "利用目的",
+          "value": "[e2e] RSV-NEW-TC-015 参加人数を入力せずに申請しても、申請できる (mxya54n0, reservations-new.spec.ts, 参加人数)"
+        },
+        {
+          "label": "参加人数",
+          "value": "（空欄）"
+        }
+      ]
+    },
+    "RSV-NEW-TC-016": {
+      "status": "passed",
+      "title": "RSV-NEW-TC-016 「毎週」を選ぶと、繰り返しの終了日の欄が表示される",
+      "durationMs": 1909,
+      "error": "",
+      "errors": [],
+      "evidence": [
+        {
+          "kind": "evidence",
+          "label": "予約申請フォームの繰り返しの欄",
+          "file": "RSV-NEW-TC-016-1.png"
+        }
+      ],
+      "values": [
+        {
+          "label": "繰り返し",
+          "value": "毎週"
+        }
+      ]
+    },
+    "RSV-NEW-TC-017": {
+      "status": "passed",
+      "title": "RSV-NEW-TC-017 「毎月」を選ぶと、繰り返しの終了日の欄が表示される",
+      "durationMs": 2123,
+      "error": "",
+      "errors": [],
+      "evidence": [
+        {
+          "kind": "evidence",
+          "label": "予約申請フォームの繰り返しの欄",
+          "file": "RSV-NEW-TC-017-1.png"
+        }
+      ],
+      "values": [
+        {
+          "label": "繰り返し",
+          "value": "毎月"
+        }
+      ]
+    },
+    "RSV-NEW-TC-018": {
+      "status": "passed",
+      "title": "RSV-NEW-TC-018 「毎週」から「繰り返さない」に戻すと、繰り返しの終了日の欄が表示されなくなる",
+      "durationMs": 2298,
+      "error": "",
+      "errors": [],
+      "evidence": [
+        {
+          "kind": "evidence",
+          "label": "「毎週」を選んだ直後の繰り返しの欄",
+          "file": "RSV-NEW-TC-018-1.png"
+        },
+        {
+          "kind": "evidence",
+          "label": "予約申請フォームの繰り返しの欄",
+          "file": "RSV-NEW-TC-018-2.png"
+        }
+      ],
+      "values": [
+        {
+          "label": "繰り返し",
+          "value": "繰り返さない"
+        }
+      ]
+    },
+    "RSV-NEW-TC-019": {
+      "status": "passed",
+      "title": "RSV-NEW-TC-019 「毎週」で終了日を入力せずに申請すると、申請できない",
+      "durationMs": 2648,
+      "error": "",
+      "errors": [],
+      "evidence": [
+        {
+          "kind": "evidence",
+          "label": "「予約を申請する」を押した直後の予約申請フォーム",
+          "file": "RSV-NEW-TC-019-1.png"
+        },
+        {
+          "kind": "evidence",
+          "label": "マイ予約一覧",
+          "file": "RSV-NEW-TC-019-2.png"
+        }
+      ],
+      "values": [
+        {
+          "label": "リソース（RSV-NEW-D-01）",
+          "value": "プロジェクターA"
+        },
+        {
+          "label": "開始日時",
+          "value": "2027/2/10 14:00:00"
+        },
+        {
+          "label": "終了日時",
+          "value": "2027/2/10 15:00:00"
+        },
+        {
+          "label": "利用目的",
+          "value": "[e2e] RSV-NEW-TC-019 「毎週」で終了日を入力せずに申請すると、申請できない (mxya54n0, reservations-new.spec.ts, 繰り返しの設定)"
+        },
+        {
+          "label": "参加人数",
+          "value": "2"
+        },
+        {
+          "label": "繰り返し",
+          "value": "毎週"
+        },
+        {
+          "label": "繰り返しの終了日",
+          "value": "（空欄）"
+        }
+      ]
+    },
+    "RSV-NEW-TC-020": {
+      "status": "passed",
+      "title": "RSV-NEW-TC-020 「毎月」で終了日を入力せずに申請すると、申請できない",
+      "durationMs": 2723,
+      "error": "",
+      "errors": [],
+      "evidence": [
+        {
+          "kind": "evidence",
+          "label": "「予約を申請する」を押した直後の予約申請フォーム",
+          "file": "RSV-NEW-TC-020-1.png"
+        },
+        {
+          "kind": "evidence",
+          "label": "マイ予約一覧",
+          "file": "RSV-NEW-TC-020-2.png"
+        }
+      ],
+      "values": [
+        {
+          "label": "リソース（RSV-NEW-D-01）",
+          "value": "プロジェクターA"
+        },
+        {
+          "label": "開始日時",
+          "value": "2027/1/10 12:00:00"
+        },
+        {
+          "label": "終了日時",
+          "value": "2027/1/10 13:00:00"
+        },
+        {
+          "label": "利用目的",
+          "value": "[e2e] RSV-NEW-TC-020 「毎月」で終了日を入力せずに申請すると、申請できない (mxya54n0, reservations-new.spec.ts, 繰り返しの設定)"
+        },
+        {
+          "label": "参加人数",
+          "value": "2"
+        },
+        {
+          "label": "繰り返し",
+          "value": "毎月"
+        },
+        {
+          "label": "繰り返しの終了日",
+          "value": "（空欄）"
+        }
+      ]
+    },
+    "RSV-NEW-TC-021": {
+      "status": "passed",
+      "title": "RSV-NEW-TC-021 繰り返しの終了日が開始日の前日だと、申請できない",
+      "durationMs": 2691,
+      "error": "",
+      "errors": [],
+      "evidence": [
+        {
+          "kind": "evidence",
+          "label": "「予約を申請する」を押した直後の予約申請フォーム",
+          "file": "RSV-NEW-TC-021-1.png"
+        },
+        {
+          "kind": "evidence",
+          "label": "マイ予約一覧",
+          "file": "RSV-NEW-TC-021-2.png"
+        }
+      ],
+      "values": [
+        {
+          "label": "リソース（RSV-NEW-D-01）",
+          "value": "プロジェクターA"
+        },
+        {
+          "label": "開始日時",
+          "value": "2027/2/20 6:00:00"
+        },
+        {
+          "label": "終了日時",
+          "value": "2027/2/20 7:00:00"
+        },
+        {
+          "label": "利用目的",
+          "value": "[e2e] RSV-NEW-TC-021 繰り返しの終了日が開始日の前日だと、申請できない (mxya54n0, reservations-new.spec.ts, 繰り返しの設定)"
+        },
+        {
+          "label": "参加人数",
+          "value": "2"
+        },
+        {
+          "label": "繰り返し",
+          "value": "毎週"
+        },
+        {
+          "label": "繰り返しの終了日",
+          "value": "2027/2/19"
+        }
+      ]
+    },
+    "RSV-NEW-TC-022": {
+      "status": "passed",
+      "title": "RSV-NEW-TC-022 繰り返しの終了日が開始日と同じ日だと、申請できる",
+      "durationMs": 3545,
+      "error": "",
+      "errors": [],
+      "evidence": [
+        {
+          "kind": "evidence",
+          "label": "マイ予約一覧",
+          "file": "RSV-NEW-TC-022-1.png"
+        }
+      ],
+      "values": [
+        {
+          "label": "リソース（RSV-NEW-D-01）",
+          "value": "プロジェクターA"
+        },
+        {
+          "label": "開始日時",
+          "value": "2027/1/21 20:00:00"
+        },
+        {
+          "label": "終了日時",
+          "value": "2027/1/21 21:00:00"
+        },
+        {
+          "label": "利用目的",
+          "value": "[e2e] RSV-NEW-TC-022 繰り返しの終了日が開始日と同じ日だと、申請できる (mxya54n0, reservations-new.spec.ts, 繰り返しの設定)"
+        },
+        {
+          "label": "参加人数",
+          "value": "2"
+        },
+        {
+          "label": "繰り返し",
+          "value": "毎週"
+        },
+        {
+          "label": "繰り返しの終了日",
+          "value": "2027/1/21"
+        }
+      ]
+    },
+    "RSV-NEW-TC-023": {
+      "status": "passed",
+      "title": "RSV-NEW-TC-023 繰り返しの終了日が開始日の翌日だと、申請できる",
+      "durationMs": 2959,
+      "error": "",
+      "errors": [],
+      "evidence": [
+        {
+          "kind": "evidence",
+          "label": "マイ予約一覧",
+          "file": "RSV-NEW-TC-023-1.png"
+        }
+      ],
+      "values": [
+        {
+          "label": "リソース（RSV-NEW-D-01）",
+          "value": "プロジェクターA"
+        },
+        {
+          "label": "開始日時",
+          "value": "2027/2/26 18:00:00"
+        },
+        {
+          "label": "終了日時",
+          "value": "2027/2/26 19:00:00"
+        },
+        {
+          "label": "利用目的",
+          "value": "[e2e] RSV-NEW-TC-023 繰り返しの終了日が開始日の翌日だと、申請できる (mxya54n0, reservations-new.spec.ts, 繰り返しの設定)"
+        },
+        {
+          "label": "参加人数",
+          "value": "2"
+        },
+        {
+          "label": "繰り返し",
+          "value": "毎週"
+        },
+        {
+          "label": "繰り返しの終了日",
+          "value": "2027/2/27"
+        }
+      ]
+    },
+    "RSV-NEW-TC-024": {
+      "status": "passed",
+      "title": "RSV-NEW-TC-024 「毎週」で申請すると、1週間ごとに終了日までの予約が作られる",
+      "durationMs": 3401,
+      "error": "",
+      "errors": [],
+      "evidence": [
+        {
+          "kind": "evidence",
+          "label": "マイ予約一覧",
+          "file": "RSV-NEW-TC-024-1.png"
+        }
+      ],
+      "values": [
+        {
+          "label": "リソース（RSV-NEW-D-01）",
+          "value": "プロジェクターA"
+        },
+        {
+          "label": "開始日時",
+          "value": "2027/3/21 16:00:00"
+        },
+        {
+          "label": "終了日時",
+          "value": "2027/3/21 17:00:00"
+        },
+        {
+          "label": "利用目的",
+          "value": "[e2e] RSV-NEW-TC-024 「毎週」で申請すると、1週間ごとに終了日までの予約が作られる (mxya54n0, reservations-new.spec.ts, 繰り返しで作られる予約)"
+        },
+        {
+          "label": "参加人数",
+          "value": "2"
+        },
+        {
+          "label": "繰り返し",
+          "value": "毎週"
+        },
+        {
+          "label": "繰り返しの終了日",
+          "value": "2027/4/6"
+        }
+      ]
+    },
+    "RSV-NEW-TC-025": {
+      "status": "passed",
+      "title": "RSV-NEW-TC-025 「毎月」で申請すると、1か月ごとに終了日までの予約が作られる",
+      "durationMs": 3427,
+      "error": "",
+      "errors": [],
+      "evidence": [
+        {
+          "kind": "evidence",
+          "label": "マイ予約一覧",
+          "file": "RSV-NEW-TC-025-1.png"
+        }
+      ],
+      "values": [
+        {
+          "label": "リソース（RSV-NEW-D-01）",
+          "value": "プロジェクターA"
+        },
+        {
+          "label": "開始日時",
+          "value": "2027/1/21 6:00:00"
+        },
+        {
+          "label": "終了日時",
+          "value": "2027/1/21 7:00:00"
+        },
+        {
+          "label": "利用目的",
+          "value": "[e2e] RSV-NEW-TC-025 「毎月」で申請すると、1か月ごとに終了日までの予約が作られる (mxya54n0, reservations-new.spec.ts, 繰り返しで作られる予約)"
+        },
+        {
+          "label": "参加人数",
+          "value": "2"
+        },
+        {
+          "label": "繰り返し",
+          "value": "毎月"
+        },
+        {
+          "label": "繰り返しの終了日",
+          "value": "2027/3/24"
+        }
+      ]
+    },
+    "RSV-NEW-TC-026": {
+      "status": "passed",
+      "title": "RSV-NEW-TC-026 「毎月」で31日から始めると、2月の予約は末日に作られる",
+      "durationMs": 3296,
+      "error": "",
+      "errors": [],
+      "evidence": [
+        {
+          "kind": "evidence",
+          "label": "マイ予約一覧",
+          "file": "RSV-NEW-TC-026-1.png"
+        }
+      ],
+      "values": [
+        {
+          "label": "リソース（RSV-NEW-D-01）",
+          "value": "プロジェクターA"
+        },
+        {
+          "label": "開始日時",
+          "value": "2027/1/31 10:00:00"
+        },
+        {
+          "label": "終了日時",
+          "value": "2027/1/31 11:00:00"
+        },
+        {
+          "label": "利用目的",
+          "value": "[e2e] RSV-NEW-TC-026 「毎月」で31日から始めると、2月の予約は末日に作られる (mxya54n0, reservations-new.spec.ts, 繰り返しで作られる予約)"
+        },
+        {
+          "label": "参加人数",
+          "value": "2"
+        },
+        {
+          "label": "繰り返し",
+          "value": "毎月"
+        },
+        {
+          "label": "繰り返しの終了日",
+          "value": "2027/3/31"
+        }
+      ]
+    },
+    "RSV-NEW-TC-027": {
+      "status": "passed",
+      "title": "RSV-NEW-TC-027 「毎月」で31日から始めると、3月の予約は31日に作られる",
+      "durationMs": 3392,
+      "error": "",
+      "errors": [],
+      "evidence": [
+        {
+          "kind": "evidence",
+          "label": "マイ予約一覧",
+          "file": "RSV-NEW-TC-027-1.png"
+        }
+      ],
+      "values": [
+        {
+          "label": "リソース（RSV-NEW-D-01）",
+          "value": "プロジェクターA"
+        },
+        {
+          "label": "開始日時",
+          "value": "2027/1/31 12:00:00"
+        },
+        {
+          "label": "終了日時",
+          "value": "2027/1/31 13:00:00"
+        },
+        {
+          "label": "利用目的",
+          "value": "[e2e] RSV-NEW-TC-027 「毎月」で31日から始めると、3月の予約は31日に作られる (mxya54n0, reservations-new.spec.ts, 繰り返しで作られる予約)"
+        },
+        {
+          "label": "参加人数",
+          "value": "2"
+        },
+        {
+          "label": "繰り返し",
+          "value": "毎月"
+        },
+        {
+          "label": "繰り返しの終了日",
+          "value": "2027/3/31"
+        }
+      ]
+    },
+    "RSV-NEW-TC-028": {
+      "status": "passed",
+      "title": "RSV-NEW-TC-028 終了日の当日に開始する予約も作られる",
+      "durationMs": 3826,
+      "error": "",
+      "errors": [],
+      "evidence": [
+        {
+          "kind": "evidence",
+          "label": "マイ予約一覧",
+          "file": "RSV-NEW-TC-028-1.png"
+        }
+      ],
+      "values": [
+        {
+          "label": "リソース（RSV-NEW-D-01）",
+          "value": "プロジェクターA"
+        },
+        {
+          "label": "開始日時",
+          "value": "2027/1/18 4:00:00"
+        },
+        {
+          "label": "終了日時",
+          "value": "2027/1/18 5:00:00"
+        },
+        {
+          "label": "利用目的",
+          "value": "[e2e] RSV-NEW-TC-028 終了日の当日に開始する予約も作られる (mxya54n0, reservations-new.spec.ts, 繰り返しで作られる予約)"
+        },
+        {
+          "label": "参加人数",
+          "value": "2"
+        },
+        {
+          "label": "繰り返し",
+          "value": "毎週"
+        },
+        {
+          "label": "繰り返しの終了日",
+          "value": "2027/1/25"
+        }
+      ]
+    },
+    "RSV-NEW-TC-029": {
+      "status": "passed",
+      "title": "RSV-NEW-TC-029 終了日より後に開始する予約は作られない",
+      "durationMs": 3392,
+      "error": "",
+      "errors": [],
+      "evidence": [
+        {
+          "kind": "evidence",
+          "label": "マイ予約一覧",
+          "file": "RSV-NEW-TC-029-1.png"
+        }
+      ],
+      "values": [
+        {
+          "label": "リソース（RSV-NEW-D-01）",
+          "value": "プロジェクターA"
+        },
+        {
+          "label": "開始日時",
+          "value": "2027/3/14 18:00:00"
+        },
+        {
+          "label": "終了日時",
+          "value": "2027/3/14 19:00:00"
+        },
+        {
+          "label": "利用目的",
+          "value": "[e2e] RSV-NEW-TC-029 終了日より後に開始する予約は作られない (mxya54n0, reservations-new.spec.ts, 繰り返しで作られる予約)"
+        },
+        {
+          "label": "参加人数",
+          "value": "2"
+        },
+        {
+          "label": "繰り返し",
+          "value": "毎週"
+        },
+        {
+          "label": "繰り返しの終了日",
+          "value": "2027/3/20"
+        }
+      ]
+    },
+    "RSV-NEW-TC-030": {
+      "status": "passed",
+      "title": "RSV-NEW-TC-030 2件目以降の終了日時は、開始日時に元の所要時間を足した時刻になる",
+      "durationMs": 4002,
+      "error": "",
+      "errors": [],
+      "evidence": [
+        {
+          "kind": "evidence",
+          "label": "マイ予約一覧",
+          "file": "RSV-NEW-TC-030-1.png"
+        }
+      ],
+      "values": [
+        {
+          "label": "リソース（RSV-NEW-D-01）",
+          "value": "プロジェクターA"
+        },
+        {
+          "label": "開始日時",
+          "value": "2027/2/13 22:00:00"
+        },
+        {
+          "label": "終了日時",
+          "value": "2027/2/13 23:00:00"
+        },
+        {
+          "label": "利用目的",
+          "value": "[e2e] RSV-NEW-TC-030 2件目以降の終了日時は、開始日時に元の所要時間を足した時刻になる (mxya54n0, reservations-new.spec.ts, 繰り返しで作られる予約)"
+        },
+        {
+          "label": "参加人数",
+          "value": "2"
+        },
+        {
+          "label": "繰り返し",
+          "value": "毎週"
+        },
+        {
+          "label": "繰り返しの終了日",
+          "value": "2027/3/1"
+        }
+      ]
+    },
+    "RSV-NEW-TC-031": {
+      "status": "passed",
+      "title": "RSV-NEW-TC-031 終了日を入れてから「繰り返さない」に戻して申請すると、予約が1件だけ作られる",
+      "durationMs": 4072,
+      "error": "",
+      "errors": [],
+      "evidence": [
+        {
+          "kind": "evidence",
+          "label": "マイ予約一覧",
+          "file": "RSV-NEW-TC-031-1.png"
+        }
+      ],
+      "values": [
+        {
+          "label": "リソース（RSV-NEW-D-01）",
+          "value": "プロジェクターA"
+        },
+        {
+          "label": "開始日時",
+          "value": "2027/2/14 8:00:00"
+        },
+        {
+          "label": "終了日時",
+          "value": "2027/2/14 9:00:00"
+        },
+        {
+          "label": "利用目的",
+          "value": "[e2e] RSV-NEW-TC-031 終了日を入れてから「繰り返さない」に戻して申請すると、予約が1件だけ作られる (mxya54n0, reservations-new.spec.ts, 繰り返しで作られる予約)"
+        },
+        {
+          "label": "参加人数",
+          "value": "2"
+        },
+        {
+          "label": "繰り返し",
+          "value": "繰り返さない"
+        },
+        {
+          "label": "繰り返しの終了日",
+          "value": "2027/3/2"
+        }
+      ]
+    },
+    "RSV-NEW-TC-032": {
+      "status": "passed",
+      "title": "RSV-NEW-TC-032 ちょうど20件になる設定で申請すると、20件の予約が作られる",
+      "durationMs": 4610,
+      "error": "",
+      "errors": [],
+      "evidence": [
+        {
+          "kind": "evidence",
+          "label": "マイ予約一覧（1ページ目）",
+          "file": "RSV-NEW-TC-032-1.png"
+        },
+        {
+          "kind": "evidence",
+          "label": "マイ予約一覧（2ページ目）",
+          "file": "RSV-NEW-TC-032-2.png"
+        }
+      ],
+      "values": [
+        {
+          "label": "リソース（RSV-NEW-D-01）",
+          "value": "プロジェクターA"
+        },
+        {
+          "label": "開始日時",
+          "value": "2027/3/1 18:00:00"
+        },
+        {
+          "label": "終了日時",
+          "value": "2027/3/1 19:00:00"
+        },
+        {
+          "label": "利用目的",
+          "value": "[e2e] RSV-NEW-TC-032 ちょうど20件になる設定で申請すると、20件の予約が作られる (mxya54n0, reservations-new.spec.ts, 繰り返しで作られる予約)"
+        },
+        {
+          "label": "参加人数",
+          "value": "2"
+        },
+        {
+          "label": "繰り返し",
+          "value": "毎週"
+        },
+        {
+          "label": "繰り返しの終了日",
+          "value": "2027/7/12"
+        }
+      ]
+    },
+    "RSV-NEW-TC-033": {
+      "status": "passed",
+      "title": "RSV-NEW-TC-033 21件になる設定で申請すると、上限のメッセージが表示され、申請できない",
+      "durationMs": 2506,
+      "error": "",
+      "errors": [],
+      "evidence": [
+        {
+          "kind": "evidence",
+          "label": "予約申請フォームのメッセージ欄",
+          "file": "RSV-NEW-TC-033-1.png"
+        }
+      ],
+      "values": [
+        {
+          "label": "リソース（RSV-NEW-D-01）",
+          "value": "プロジェクターA"
+        },
+        {
+          "label": "開始日時",
+          "value": "2027/2/23 10:00:00"
+        },
+        {
+          "label": "終了日時",
+          "value": "2027/2/23 11:00:00"
+        },
+        {
+          "label": "利用目的",
+          "value": "[e2e] RSV-NEW-TC-033 21件になる設定で申請すると、上限のメッセージが表示され、申請できない (mxya54n0, reservations-new.spec.ts, 繰り返しで作られる予約)"
+        },
+        {
+          "label": "参加人数",
+          "value": "2"
+        },
+        {
+          "label": "繰り返し",
+          "value": "毎週"
+        },
+        {
+          "label": "繰り返しの終了日",
+          "value": "2027/7/13"
+        }
+      ]
+    },
+    "RSV-NEW-TC-034": {
+      "status": "passed",
+      "title": "RSV-NEW-TC-034 21件になる設定で申請して失敗したとき、予約が1件も作られない",
+      "durationMs": 2973,
+      "error": "",
+      "errors": [],
+      "evidence": [
+        {
+          "kind": "evidence",
+          "label": "「予約を申請する」を押した直後の予約申請フォーム",
+          "file": "RSV-NEW-TC-034-1.png"
+        },
+        {
+          "kind": "evidence",
+          "label": "マイ予約一覧（1ページ目）",
+          "file": "RSV-NEW-TC-034-2.png"
+        }
+      ],
+      "values": [
+        {
+          "label": "リソース（RSV-NEW-D-01）",
+          "value": "プロジェクターA"
+        },
+        {
+          "label": "開始日時",
+          "value": "2027/1/27 14:00:00"
+        },
+        {
+          "label": "終了日時",
+          "value": "2027/1/27 15:00:00"
+        },
+        {
+          "label": "利用目的",
+          "value": "[e2e] RSV-NEW-TC-034 21件になる設定で申請して失敗したとき、予約が1件も作られない (mxya54n0, reservations-new.spec.ts, 繰り返しで作られる予約)"
+        },
+        {
+          "label": "参加人数",
+          "value": "2"
+        },
+        {
+          "label": "繰り返し",
+          "value": "毎週"
+        },
+        {
+          "label": "繰り返しの終了日",
+          "value": "2027/6/16"
+        }
+      ]
+    },
+    "RSV-NEW-TC-035": {
+      "status": "passed",
+      "title": "RSV-NEW-TC-035 承認済みの予約と同じ時間帯で申請すると、重複のメッセージが表示され、申請できない",
+      "durationMs": 2938,
+      "error": "",
+      "errors": [],
+      "evidence": [
+        {
+          "kind": "evidence",
+          "label": "予約申請フォームのメッセージ欄",
+          "file": "RSV-NEW-TC-035-1.png"
+        },
+        {
+          "kind": "evidence",
+          "label": "マイ予約一覧",
+          "file": "RSV-NEW-TC-035-2.png"
+        }
+      ],
+      "values": [
+        {
+          "label": "既存の予約（RSV-NEW-D-01）のリソース",
+          "value": "プロジェクターA"
+        },
+        {
+          "label": "既存の予約の開始日時",
+          "value": "2027/1/7 16:00:00"
+        },
+        {
+          "label": "既存の予約の終了日時",
+          "value": "2027/1/7 17:00:00"
+        },
+        {
+          "label": "既存の予約の状態",
+          "value": "承認済み"
+        },
+        {
+          "label": "既存の予約の利用目的",
+          "value": "[e2e] 既存 RSV-NEW-TC-035 承認済みの予約と同じ時間帯で申請すると、重複のメッセージが表示され、申請できない (mxya54n0, reservations-new.spec.ts, 既存の予約との重複)"
+        },
+        {
+          "label": "リソース（RSV-NEW-D-01）",
+          "value": "プロジェクターA"
+        },
+        {
+          "label": "開始日時",
+          "value": "2027/1/7 16:00:00"
+        },
+        {
+          "label": "終了日時",
+          "value": "2027/1/7 17:00:00"
+        },
+        {
+          "label": "利用目的",
+          "value": "[e2e] RSV-NEW-TC-035 承認済みの予約と同じ時間帯で申請すると、重複のメッセージが表示され、申請できない (mxya54n0, reservations-new.spec.ts, 既存の予約との重複)"
+        },
+        {
+          "label": "参加人数",
+          "value": "2"
+        }
+      ]
+    },
+    "RSV-NEW-TC-036": {
+      "status": "passed",
+      "title": "RSV-NEW-TC-036 承認待ちの予約と同じ時間帯で申請すると、重複のメッセージが表示され、申請できない",
+      "durationMs": 2890,
+      "error": "",
+      "errors": [],
+      "evidence": [
+        {
+          "kind": "evidence",
+          "label": "予約申請フォームのメッセージ欄",
+          "file": "RSV-NEW-TC-036-1.png"
+        },
+        {
+          "kind": "evidence",
+          "label": "マイ予約一覧",
+          "file": "RSV-NEW-TC-036-2.png"
+        }
+      ],
+      "values": [
+        {
+          "label": "既存の予約（RSV-NEW-D-02）のリソース",
+          "value": "第1会議室"
+        },
+        {
+          "label": "既存の予約の開始日時",
+          "value": "2027/2/15 16:00:00"
+        },
+        {
+          "label": "既存の予約の終了日時",
+          "value": "2027/2/15 17:00:00"
+        },
+        {
+          "label": "既存の予約の状態",
+          "value": "承認待ち"
+        },
+        {
+          "label": "既存の予約の利用目的",
+          "value": "[e2e] 既存 RSV-NEW-TC-036 承認待ちの予約と同じ時間帯で申請すると、重複のメッセージが表示され、申請できない (mxya54n0, reservations-new.spec.ts, 既存の予約との重複)"
+        },
+        {
+          "label": "リソース（RSV-NEW-D-02）",
+          "value": "第1会議室"
+        },
+        {
+          "label": "開始日時",
+          "value": "2027/2/15 16:00:00"
+        },
+        {
+          "label": "終了日時",
+          "value": "2027/2/15 17:00:00"
+        },
+        {
+          "label": "利用目的",
+          "value": "[e2e] RSV-NEW-TC-036 承認待ちの予約と同じ時間帯で申請すると、重複のメッセージが表示され、申請できない (mxya54n0, reservations-new.spec.ts, 既存の予約との重複)"
+        },
+        {
+          "label": "参加人数",
+          "value": "2"
+        }
+      ]
+    },
+    "RSV-NEW-TC-037": {
+      "status": "passed",
+      "title": "RSV-NEW-TC-037 既存の予約の内側に収まる時間帯で申請すると、申請できない",
+      "durationMs": 2895,
+      "error": "",
+      "errors": [],
+      "evidence": [
+        {
+          "kind": "evidence",
+          "label": "「予約を申請する」を押した直後の予約申請フォーム",
+          "file": "RSV-NEW-TC-037-1.png"
+        },
+        {
+          "kind": "evidence",
+          "label": "マイ予約一覧",
+          "file": "RSV-NEW-TC-037-2.png"
+        }
+      ],
+      "values": [
+        {
+          "label": "既存の予約（RSV-NEW-D-01）のリソース",
+          "value": "プロジェクターA"
+        },
+        {
+          "label": "既存の予約の開始日時",
+          "value": "2027/1/29 2:00:00"
+        },
+        {
+          "label": "既存の予約の終了日時",
+          "value": "2027/1/29 3:00:00"
+        },
+        {
+          "label": "既存の予約の状態",
+          "value": "承認済み"
+        },
+        {
+          "label": "既存の予約の利用目的",
+          "value": "[e2e] 既存 RSV-NEW-TC-037 既存の予約の内側に収まる時間帯で申請すると、申請できない (mxya54n0, reservations-new.spec.ts, 既存の予約との重複)"
+        },
+        {
+          "label": "リソース（RSV-NEW-D-01）",
+          "value": "プロジェクターA"
+        },
+        {
+          "label": "開始日時",
+          "value": "2027/1/29 2:15:00"
+        },
+        {
+          "label": "終了日時",
+          "value": "2027/1/29 2:45:00"
+        },
+        {
+          "label": "利用目的",
+          "value": "[e2e] RSV-NEW-TC-037 既存の予約の内側に収まる時間帯で申請すると、申請できない (mxya54n0, reservations-new.spec.ts, 既存の予約との重複)"
+        },
+        {
+          "label": "参加人数",
+          "value": "2"
+        }
+      ]
+    },
+    "RSV-NEW-TC-038": {
+      "status": "passed",
+      "title": "RSV-NEW-TC-038 既存の予約を含む長い時間帯で申請すると、申請できない",
+      "durationMs": 3053,
+      "error": "",
+      "errors": [],
+      "evidence": [
+        {
+          "kind": "evidence",
+          "label": "「予約を申請する」を押した直後の予約申請フォーム",
+          "file": "RSV-NEW-TC-038-1.png"
+        },
+        {
+          "kind": "evidence",
+          "label": "マイ予約一覧",
+          "file": "RSV-NEW-TC-038-2.png"
+        }
+      ],
+      "values": [
+        {
+          "label": "既存の予約（RSV-NEW-D-01）のリソース",
+          "value": "プロジェクターA"
+        },
+        {
+          "label": "既存の予約の開始日時",
+          "value": "2027/1/13 2:15:00"
+        },
+        {
+          "label": "既存の予約の終了日時",
+          "value": "2027/1/13 2:45:00"
+        },
+        {
+          "label": "既存の予約の状態",
+          "value": "承認済み"
+        },
+        {
+          "label": "既存の予約の利用目的",
+          "value": "[e2e] 既存 RSV-NEW-TC-038 既存の予約を含む長い時間帯で申請すると、申請できない (mxya54n0, reservations-new.spec.ts, 既存の予約との重複)"
+        },
+        {
+          "label": "リソース（RSV-NEW-D-01）",
+          "value": "プロジェクターA"
+        },
+        {
+          "label": "開始日時",
+          "value": "2027/1/13 2:00:00"
+        },
+        {
+          "label": "終了日時",
+          "value": "2027/1/13 3:00:00"
+        },
+        {
+          "label": "利用目的",
+          "value": "[e2e] RSV-NEW-TC-038 既存の予約を含む長い時間帯で申請すると、申請できない (mxya54n0, reservations-new.spec.ts, 既存の予約との重複)"
+        },
+        {
+          "label": "参加人数",
+          "value": "2"
+        }
+      ]
+    },
+    "RSV-NEW-TC-039": {
+      "status": "passed",
+      "title": "RSV-NEW-TC-039 既存の予約の開始側に一部重なると、申請できない",
+      "durationMs": 2977,
+      "error": "",
+      "errors": [],
+      "evidence": [
+        {
+          "kind": "evidence",
+          "label": "「予約を申請する」を押した直後の予約申請フォーム",
+          "file": "RSV-NEW-TC-039-1.png"
+        },
+        {
+          "kind": "evidence",
+          "label": "マイ予約一覧",
+          "file": "RSV-NEW-TC-039-2.png"
+        }
+      ],
+      "values": [
+        {
+          "label": "既存の予約（RSV-NEW-D-01）のリソース",
+          "value": "プロジェクターA"
+        },
+        {
+          "label": "既存の予約の開始日時",
+          "value": "2027/2/23 20:30:00"
+        },
+        {
+          "label": "既存の予約の終了日時",
+          "value": "2027/2/23 21:00:00"
+        },
+        {
+          "label": "既存の予約の状態",
+          "value": "承認済み"
+        },
+        {
+          "label": "既存の予約の利用目的",
+          "value": "[e2e] 既存 RSV-NEW-TC-039 既存の予約の開始側に一部重なると、申請できない (mxya54n0, reservations-new.spec.ts, 既存の予約との重複)"
+        },
+        {
+          "label": "リソース（RSV-NEW-D-01）",
+          "value": "プロジェクターA"
+        },
+        {
+          "label": "開始日時",
+          "value": "2027/2/23 20:00:00"
+        },
+        {
+          "label": "終了日時",
+          "value": "2027/2/23 20:45:00"
+        },
+        {
+          "label": "利用目的",
+          "value": "[e2e] RSV-NEW-TC-039 既存の予約の開始側に一部重なると、申請できない (mxya54n0, reservations-new.spec.ts, 既存の予約との重複)"
+        },
+        {
+          "label": "参加人数",
+          "value": "2"
+        }
+      ]
+    },
+    "RSV-NEW-TC-040": {
+      "status": "passed",
+      "title": "RSV-NEW-TC-040 既存の予約の終了側に一部重なると、申請できない",
+      "durationMs": 2673,
+      "error": "",
+      "errors": [],
+      "evidence": [
+        {
+          "kind": "evidence",
+          "label": "「予約を申請する」を押した直後の予約申請フォーム",
+          "file": "RSV-NEW-TC-040-1.png"
+        },
+        {
+          "kind": "evidence",
+          "label": "マイ予約一覧",
+          "file": "RSV-NEW-TC-040-2.png"
+        }
+      ],
+      "values": [
+        {
+          "label": "既存の予約（RSV-NEW-D-01）のリソース",
+          "value": "プロジェクターA"
+        },
+        {
+          "label": "既存の予約の開始日時",
+          "value": "2027/1/18 8:00:00"
+        },
+        {
+          "label": "既存の予約の終了日時",
+          "value": "2027/1/18 8:30:00"
+        },
+        {
+          "label": "既存の予約の状態",
+          "value": "承認済み"
+        },
+        {
+          "label": "既存の予約の利用目的",
+          "value": "[e2e] 既存 RSV-NEW-TC-040 既存の予約の終了側に一部重なると、申請できない (mxya54n0, reservations-new.spec.ts, 既存の予約との重複)"
+        },
+        {
+          "label": "リソース（RSV-NEW-D-01）",
+          "value": "プロジェクターA"
+        },
+        {
+          "label": "開始日時",
+          "value": "2027/1/18 8:15:00"
+        },
+        {
+          "label": "終了日時",
+          "value": "2027/1/18 9:00:00"
+        },
+        {
+          "label": "利用目的",
+          "value": "[e2e] RSV-NEW-TC-040 既存の予約の終了側に一部重なると、申請できない (mxya54n0, reservations-new.spec.ts, 既存の予約との重複)"
+        },
+        {
+          "label": "参加人数",
+          "value": "2"
+        }
+      ]
+    },
+    "RSV-NEW-TC-041": {
+      "status": "passed",
+      "title": "RSV-NEW-TC-041 申請の終了が既存の予約の開始と同じとき、申請できる",
+      "durationMs": 3268,
+      "error": "",
+      "errors": [],
+      "evidence": [
+        {
+          "kind": "evidence",
+          "label": "マイ予約一覧",
+          "file": "RSV-NEW-TC-041-1.png"
+        }
+      ],
+      "values": [
+        {
+          "label": "既存の予約（RSV-NEW-D-01）のリソース",
+          "value": "プロジェクターA"
+        },
+        {
+          "label": "既存の予約の開始日時",
+          "value": "2027/3/15 0:30:00"
+        },
+        {
+          "label": "既存の予約の終了日時",
+          "value": "2027/3/15 1:00:00"
+        },
+        {
+          "label": "既存の予約の状態",
+          "value": "承認済み"
+        },
+        {
+          "label": "既存の予約の利用目的",
+          "value": "[e2e] 既存 RSV-NEW-TC-041 申請の終了が既存の予約の開始と同じとき、申請できる (mxya54n0, reservations-new.spec.ts, 既存の予約との重複)"
+        },
+        {
+          "label": "リソース（RSV-NEW-D-01）",
+          "value": "プロジェクターA"
+        },
+        {
+          "label": "開始日時",
+          "value": "2027/3/15 0:00:00"
+        },
+        {
+          "label": "終了日時",
+          "value": "2027/3/15 0:30:00"
+        },
+        {
+          "label": "利用目的",
+          "value": "[e2e] RSV-NEW-TC-041 申請の終了が既存の予約の開始と同じとき、申請できる (mxya54n0, reservations-new.spec.ts, 既存の予約との重複)"
+        },
+        {
+          "label": "参加人数",
+          "value": "2"
+        }
+      ]
+    },
+    "RSV-NEW-TC-042": {
+      "status": "passed",
+      "title": "RSV-NEW-TC-042 申請の開始が既存の予約の終了と同じとき、申請できる",
+      "durationMs": 2687,
+      "error": "",
+      "errors": [],
+      "evidence": [
+        {
+          "kind": "evidence",
+          "label": "マイ予約一覧",
+          "file": "RSV-NEW-TC-042-1.png"
+        }
+      ],
+      "values": [
+        {
+          "label": "既存の予約（RSV-NEW-D-01）のリソース",
+          "value": "プロジェクターA"
+        },
+        {
+          "label": "既存の予約の開始日時",
+          "value": "2027/1/23 2:00:00"
+        },
+        {
+          "label": "既存の予約の終了日時",
+          "value": "2027/1/23 2:30:00"
+        },
+        {
+          "label": "既存の予約の状態",
+          "value": "承認済み"
+        },
+        {
+          "label": "既存の予約の利用目的",
+          "value": "[e2e] 既存 RSV-NEW-TC-042 申請の開始が既存の予約の終了と同じとき、申請できる (mxya54n0, reservations-new.spec.ts, 既存の予約との重複)"
+        },
+        {
+          "label": "リソース（RSV-NEW-D-01）",
+          "value": "プロジェクターA"
+        },
+        {
+          "label": "開始日時",
+          "value": "2027/1/23 2:30:00"
+        },
+        {
+          "label": "終了日時",
+          "value": "2027/1/23 3:00:00"
+        },
+        {
+          "label": "利用目的",
+          "value": "[e2e] RSV-NEW-TC-042 申請の開始が既存の予約の終了と同じとき、申請できる (mxya54n0, reservations-new.spec.ts, 既存の予約との重複)"
+        },
+        {
+          "label": "参加人数",
+          "value": "2"
+        }
+      ]
+    },
+    "RSV-NEW-TC-043": {
+      "status": "passed",
+      "title": "RSV-NEW-TC-043 既存の予約より前の離れた時間帯で申請すると、申請できる",
+      "durationMs": 3335,
+      "error": "",
+      "errors": [],
+      "evidence": [
+        {
+          "kind": "evidence",
+          "label": "マイ予約一覧",
+          "file": "RSV-NEW-TC-043-1.png"
+        }
+      ],
+      "values": [
+        {
+          "label": "既存の予約（RSV-NEW-D-01）のリソース",
+          "value": "プロジェクターA"
+        },
+        {
+          "label": "既存の予約の開始日時",
+          "value": "2027/1/9 16:45:00"
+        },
+        {
+          "label": "既存の予約の終了日時",
+          "value": "2027/1/9 17:00:00"
+        },
+        {
+          "label": "既存の予約の状態",
+          "value": "承認済み"
+        },
+        {
+          "label": "既存の予約の利用目的",
+          "value": "[e2e] 既存 RSV-NEW-TC-043 既存の予約より前の離れた時間帯で申請すると、申請できる (mxya54n0, reservations-new.spec.ts, 既存の予約との重複)"
+        },
+        {
+          "label": "リソース（RSV-NEW-D-01）",
+          "value": "プロジェクターA"
+        },
+        {
+          "label": "開始日時",
+          "value": "2027/1/9 16:00:00"
+        },
+        {
+          "label": "終了日時",
+          "value": "2027/1/9 16:30:00"
+        },
+        {
+          "label": "利用目的",
+          "value": "[e2e] RSV-NEW-TC-043 既存の予約より前の離れた時間帯で申請すると、申請できる (mxya54n0, reservations-new.spec.ts, 既存の予約との重複)"
+        },
+        {
+          "label": "参加人数",
+          "value": "2"
+        }
+      ]
+    },
+    "RSV-NEW-TC-044": {
+      "status": "passed",
+      "title": "RSV-NEW-TC-044 既存の予約より後の離れた時間帯で申請すると、申請できる",
+      "durationMs": 3260,
+      "error": "",
+      "errors": [],
+      "evidence": [
+        {
+          "kind": "evidence",
+          "label": "マイ予約一覧",
+          "file": "RSV-NEW-TC-044-1.png"
+        }
+      ],
+      "values": [
+        {
+          "label": "既存の予約（RSV-NEW-D-01）のリソース",
+          "value": "プロジェクターA"
+        },
+        {
+          "label": "既存の予約の開始日時",
+          "value": "2027/1/29 8:00:00"
+        },
+        {
+          "label": "既存の予約の終了日時",
+          "value": "2027/1/29 8:15:00"
+        },
+        {
+          "label": "既存の予約の状態",
+          "value": "承認済み"
+        },
+        {
+          "label": "既存の予約の利用目的",
+          "value": "[e2e] 既存 RSV-NEW-TC-044 既存の予約より後の離れた時間帯で申請すると、申請できる (mxya54n0, reservations-new.spec.ts, 既存の予約との重複)"
+        },
+        {
+          "label": "リソース（RSV-NEW-D-01）",
+          "value": "プロジェクターA"
+        },
+        {
+          "label": "開始日時",
+          "value": "2027/1/29 8:30:00"
+        },
+        {
+          "label": "終了日時",
+          "value": "2027/1/29 9:00:00"
+        },
+        {
+          "label": "利用目的",
+          "value": "[e2e] RSV-NEW-TC-044 既存の予約より後の離れた時間帯で申請すると、申請できる (mxya54n0, reservations-new.spec.ts, 既存の予約との重複)"
+        },
+        {
+          "label": "参加人数",
+          "value": "2"
+        }
+      ]
+    },
+    "RSV-NEW-TC-045": {
+      "status": "passed",
+      "title": "RSV-NEW-TC-045 却下された予約と同じ時間帯で申請すると、申請できる",
+      "durationMs": 3305,
+      "error": "",
+      "errors": [],
+      "evidence": [
+        {
+          "kind": "evidence",
+          "label": "マイ予約一覧",
+          "file": "RSV-NEW-TC-045-1.png"
+        }
+      ],
+      "values": [
+        {
+          "label": "既存の予約（RSV-NEW-D-02）のリソース",
+          "value": "第1会議室"
+        },
+        {
+          "label": "既存の予約の開始日時",
+          "value": "2027/3/19 6:00:00"
+        },
+        {
+          "label": "既存の予約の終了日時",
+          "value": "2027/3/19 7:00:00"
+        },
+        {
+          "label": "既存の予約の状態",
+          "value": "却下"
+        },
+        {
+          "label": "既存の予約の利用目的",
+          "value": "[e2e] 既存 RSV-NEW-TC-045 却下された予約と同じ時間帯で申請すると、申請できる (mxya54n0, reservations-new.spec.ts, 既存の予約との重複)"
+        },
+        {
+          "label": "リソース（RSV-NEW-D-02）",
+          "value": "第1会議室"
+        },
+        {
+          "label": "開始日時",
+          "value": "2027/3/19 6:00:00"
+        },
+        {
+          "label": "終了日時",
+          "value": "2027/3/19 7:00:00"
+        },
+        {
+          "label": "利用目的",
+          "value": "[e2e] RSV-NEW-TC-045 却下された予約と同じ時間帯で申請すると、申請できる (mxya54n0, reservations-new.spec.ts, 既存の予約との重複)"
+        },
+        {
+          "label": "参加人数",
+          "value": "2"
+        }
+      ]
+    },
+    "RSV-NEW-TC-046": {
+      "status": "passed",
+      "title": "RSV-NEW-TC-046 キャンセル済みの予約と同じ時間帯で申請すると、申請できる",
+      "durationMs": 3131,
+      "error": "",
+      "errors": [],
+      "evidence": [
+        {
+          "kind": "evidence",
+          "label": "マイ予約一覧",
+          "file": "RSV-NEW-TC-046-1.png"
+        }
+      ],
+      "values": [
+        {
+          "label": "既存の予約（RSV-NEW-D-01）のリソース",
+          "value": "プロジェクターA"
+        },
+        {
+          "label": "既存の予約の開始日時",
+          "value": "2027/3/4 14:00:00"
+        },
+        {
+          "label": "既存の予約の終了日時",
+          "value": "2027/3/4 15:00:00"
+        },
+        {
+          "label": "既存の予約の状態",
+          "value": "キャンセル済み"
+        },
+        {
+          "label": "既存の予約の利用目的",
+          "value": "[e2e] 既存 RSV-NEW-TC-046 キャンセル済みの予約と同じ時間帯で申請すると、申請できる (mxya54n0, reservations-new.spec.ts, 既存の予約との重複)"
+        },
+        {
+          "label": "リソース（RSV-NEW-D-01）",
+          "value": "プロジェクターA"
+        },
+        {
+          "label": "開始日時",
+          "value": "2027/3/4 14:00:00"
+        },
+        {
+          "label": "終了日時",
+          "value": "2027/3/4 15:00:00"
+        },
+        {
+          "label": "利用目的",
+          "value": "[e2e] RSV-NEW-TC-046 キャンセル済みの予約と同じ時間帯で申請すると、申請できる (mxya54n0, reservations-new.spec.ts, 既存の予約との重複)"
+        },
+        {
+          "label": "参加人数",
+          "value": "2"
+        }
+      ]
+    },
+    "RSV-NEW-TC-047": {
+      "status": "passed",
+      "title": "RSV-NEW-TC-047 別のリソースの予約と同じ時間帯で申請すると、申請できる",
+      "durationMs": 3253,
+      "error": "",
+      "errors": [],
+      "evidence": [
+        {
+          "kind": "evidence",
+          "label": "マイ予約一覧",
+          "file": "RSV-NEW-TC-047-1.png"
+        }
+      ],
+      "values": [
+        {
+          "label": "既存の予約（RSV-NEW-D-04）のリソース",
+          "value": "社用車A"
+        },
+        {
+          "label": "既存の予約の開始日時",
+          "value": "2027/2/20 10:00:00"
+        },
+        {
+          "label": "既存の予約の終了日時",
+          "value": "2027/2/20 11:00:00"
+        },
+        {
+          "label": "既存の予約の状態",
+          "value": "承認済み"
+        },
+        {
+          "label": "既存の予約の利用目的",
+          "value": "[e2e] 既存 RSV-NEW-TC-047 別のリソースの予約と同じ時間帯で申請すると、申請できる (mxya54n0, reservations-new.spec.ts, 既存の予約との重複)"
+        },
+        {
+          "label": "リソース（RSV-NEW-D-01）",
+          "value": "プロジェクターA"
+        },
+        {
+          "label": "開始日時",
+          "value": "2027/2/20 10:00:00"
+        },
+        {
+          "label": "終了日時",
+          "value": "2027/2/20 11:00:00"
+        },
+        {
+          "label": "利用目的",
+          "value": "[e2e] RSV-NEW-TC-047 別のリソースの予約と同じ時間帯で申請すると、申請できる (mxya54n0, reservations-new.spec.ts, 既存の予約との重複)"
+        },
+        {
+          "label": "参加人数",
+          "value": "2"
+        }
+      ]
+    },
+    "RSV-NEW-TC-048": {
+      "status": "passed",
+      "title": "RSV-NEW-TC-048 繰り返しの2件目が既存の予約と重なると、重複のメッセージが表示され、申請できない",
+      "durationMs": 2890,
+      "error": "",
+      "errors": [],
+      "evidence": [
+        {
+          "kind": "evidence",
+          "label": "予約申請フォームのメッセージ欄",
+          "file": "RSV-NEW-TC-048-1.png"
+        },
+        {
+          "kind": "evidence",
+          "label": "マイ予約一覧",
+          "file": "RSV-NEW-TC-048-2.png"
+        }
+      ],
+      "values": [
+        {
+          "label": "既存の予約（RSV-NEW-D-01）のリソース",
+          "value": "プロジェクターA"
+        },
+        {
+          "label": "既存の予約の開始日時",
+          "value": "2027/2/28 18:00:00"
+        },
+        {
+          "label": "既存の予約の終了日時",
+          "value": "2027/2/28 19:00:00"
+        },
+        {
+          "label": "既存の予約の状態",
+          "value": "承認済み"
+        },
+        {
+          "label": "既存の予約の利用目的",
+          "value": "[e2e] 既存 RSV-NEW-TC-048 繰り返しの2件目が既存の予約と重なると、重複のメッセージが表示され、申請できない (mxya54n0, reservations-new.spec.ts, 繰り返しでの重複)"
+        },
+        {
+          "label": "リソース（RSV-NEW-D-01）",
+          "value": "プロジェクターA"
+        },
+        {
+          "label": "開始日時",
+          "value": "2027/2/21 18:00:00"
+        },
+        {
+          "label": "終了日時",
+          "value": "2027/2/21 19:00:00"
+        },
+        {
+          "label": "利用目的",
+          "value": "[e2e] RSV-NEW-TC-048 繰り返しの2件目が既存の予約と重なると、重複のメッセージが表示され、申請できない (mxya54n0, reservations-new.spec.ts, 繰り返しでの重複)"
+        },
+        {
+          "label": "参加人数",
+          "value": "2"
+        },
+        {
+          "label": "繰り返し",
+          "value": "毎週"
+        },
+        {
+          "label": "繰り返しの終了日",
+          "value": "2027/3/9"
+        }
+      ]
+    },
+    "RSV-NEW-TC-049": {
+      "status": "passed",
+      "title": "RSV-NEW-TC-049 繰り返しの2件目が重なって失敗したとき、重ならない回も含めて1件も作られない",
+      "durationMs": 2896,
+      "error": "",
+      "errors": [],
+      "evidence": [
+        {
+          "kind": "evidence",
+          "label": "「予約を申請する」を押した直後の予約申請フォーム",
+          "file": "RSV-NEW-TC-049-1.png"
+        },
+        {
+          "kind": "evidence",
+          "label": "マイ予約一覧",
+          "file": "RSV-NEW-TC-049-2.png"
+        }
+      ],
+      "values": [
+        {
+          "label": "既存の予約（RSV-NEW-D-01）のリソース",
+          "value": "プロジェクターA"
+        },
+        {
+          "label": "既存の予約の開始日時",
+          "value": "2027/3/5 0:00:00"
+        },
+        {
+          "label": "既存の予約の終了日時",
+          "value": "2027/3/5 1:00:00"
+        },
+        {
+          "label": "既存の予約の状態",
+          "value": "承認済み"
+        },
+        {
+          "label": "既存の予約の利用目的",
+          "value": "[e2e] 既存 RSV-NEW-TC-049 繰り返しの2件目が重なって失敗したとき、重ならない回も含めて1件も作られない (mxya54n0, reservations-new.spec.ts, 繰り返しでの重複)"
+        },
+        {
+          "label": "リソース（RSV-NEW-D-01）",
+          "value": "プロジェクターA"
+        },
+        {
+          "label": "開始日時",
+          "value": "2027/2/26 0:00:00"
+        },
+        {
+          "label": "終了日時",
+          "value": "2027/2/26 1:00:00"
+        },
+        {
+          "label": "利用目的",
+          "value": "[e2e] RSV-NEW-TC-049 繰り返しの2件目が重なって失敗したとき、重ならない回も含めて1件も作られない (mxya54n0, reservations-new.spec.ts, 繰り返しでの重複)"
+        },
+        {
+          "label": "参加人数",
+          "value": "2"
+        },
+        {
+          "label": "繰り返し",
+          "value": "毎週"
+        },
+        {
+          "label": "繰り返しの終了日",
+          "value": "2027/3/14"
+        }
+      ]
+    },
+    "RSV-NEW-TC-050": {
+      "status": "passed",
+      "title": "RSV-NEW-TC-050 所要時間が1週間より長く、繰り返しの予約どうしが重なると、申請できない",
+      "durationMs": 2994,
+      "error": "",
+      "errors": [],
+      "evidence": [
+        {
+          "kind": "evidence",
+          "label": "「予約を申請する」を押した直後の予約申請フォーム",
+          "file": "RSV-NEW-TC-050-1.png"
+        },
+        {
+          "kind": "evidence",
+          "label": "マイ予約一覧",
+          "file": "RSV-NEW-TC-050-2.png"
+        }
+      ],
+      "values": [
+        {
+          "label": "リソース（RSV-NEW-D-01）",
+          "value": "プロジェクターA"
+        },
+        {
+          "label": "開始日時",
+          "value": "2027/3/24 2:00:00"
+        },
+        {
+          "label": "終了日時",
+          "value": "2027/3/31 3:00:00"
+        },
+        {
+          "label": "利用目的",
+          "value": "[e2e] RSV-NEW-TC-050 所要時間が1週間より長く、繰り返しの予約どうしが重なると、申請できない (mxya54n0, reservations-new.spec.ts, 繰り返しでの重複)"
+        },
+        {
+          "label": "参加人数",
+          "value": "2"
+        },
+        {
+          "label": "繰り返し",
+          "value": "毎週"
+        },
+        {
+          "label": "繰り返しの終了日",
+          "value": "2027/3/31"
+        }
+      ]
+    },
+    "RSV-NEW-TC-051": {
+      "status": "passed",
+      "title": "RSV-NEW-TC-051 承認が不要なリソースで申請すると、マイ予約一覧へ移り、承認済みと表示される",
+      "durationMs": 2957,
+      "error": "",
+      "errors": [],
+      "evidence": [
+        {
+          "kind": "evidence",
+          "label": "マイ予約一覧のステータスバッジ",
+          "file": "RSV-NEW-TC-051-1.png"
+        }
+      ],
+      "values": [
+        {
+          "label": "リソース（RSV-NEW-D-01）",
+          "value": "プロジェクターA"
+        },
+        {
+          "label": "開始日時",
+          "value": "2027/3/21 14:00:00"
+        },
+        {
+          "label": "終了日時",
+          "value": "2027/3/21 15:00:00"
+        },
+        {
+          "label": "利用目的",
+          "value": "[e2e] RSV-NEW-TC-051 承認が不要なリソースで申請すると、マイ予約一覧へ移り、承認済みと表示される (mxya54n0, reservations-new.spec.ts, 申請後の結果と画面遷移)"
+        },
+        {
+          "label": "参加人数",
+          "value": "2"
+        }
+      ]
+    },
+    "RSV-NEW-TC-052": {
+      "status": "passed",
+      "title": "RSV-NEW-TC-052 承認が必要なリソースで申請すると、マイ予約一覧へ移り、承認待ちと表示される",
+      "durationMs": 2728,
+      "error": "",
+      "errors": [],
+      "evidence": [
+        {
+          "kind": "evidence",
+          "label": "マイ予約一覧のステータスバッジ",
+          "file": "RSV-NEW-TC-052-1.png"
+        }
+      ],
+      "values": [
+        {
+          "label": "リソース（RSV-NEW-D-02）",
+          "value": "第1会議室"
+        },
+        {
+          "label": "開始日時",
+          "value": "2027/3/4 18:00:00"
+        },
+        {
+          "label": "終了日時",
+          "value": "2027/3/4 19:00:00"
+        },
+        {
+          "label": "利用目的",
+          "value": "[e2e] RSV-NEW-TC-052 承認が必要なリソースで申請すると、マイ予約一覧へ移り、承認待ちと表示される (mxya54n0, reservations-new.spec.ts, 申請後の結果と画面遷移)"
+        },
+        {
+          "label": "参加人数",
+          "value": "2"
+        }
+      ]
+    },
+    "RSV-NEW-TC-053": {
+      "status": "passed",
+      "title": "RSV-NEW-TC-053 繰り返しの申請に成功すると、マイ予約一覧へ移り、作成した件数のメッセージが表示される",
+      "durationMs": 2489,
+      "error": "",
+      "errors": [],
+      "evidence": [
+        {
+          "kind": "evidence",
+          "label": "マイ予約一覧のメッセージ",
+          "file": "RSV-NEW-TC-053-1.png"
+        }
+      ],
+      "values": [
+        {
+          "label": "リソース（RSV-NEW-D-01）",
+          "value": "プロジェクターA"
+        },
+        {
+          "label": "開始日時",
+          "value": "2027/1/4 6:00:00"
+        },
+        {
+          "label": "終了日時",
+          "value": "2027/1/4 7:00:00"
+        },
+        {
+          "label": "利用目的",
+          "value": "[e2e] RSV-NEW-TC-053 繰り返しの申請に成功すると、マイ予約一覧へ移り、作成した件数のメッセージが表示される (mxya54n0, reservations-new.spec.ts, 申請後の結果と画面遷移)"
+        },
+        {
+          "label": "参加人数",
+          "value": "2"
+        },
+        {
+          "label": "繰り返し",
+          "value": "毎週"
+        },
+        {
+          "label": "繰り返しの終了日",
+          "value": "2027/1/20"
+        }
+      ]
+    },
+    "RSV-NEW-TC-054": {
+      "status": "passed",
+      "title": "RSV-NEW-TC-054 承認が必要なリソースで繰り返すと、作られた3件がすべて承認待ちと表示される",
+      "durationMs": 3421,
+      "error": "",
+      "errors": [],
+      "evidence": [
+        {
+          "kind": "evidence",
+          "label": "マイ予約一覧",
+          "file": "RSV-NEW-TC-054-1.png"
+        }
+      ],
+      "values": [
+        {
+          "label": "リソース（RSV-NEW-D-02）",
+          "value": "第1会議室"
+        },
+        {
+          "label": "開始日時",
+          "value": "2027/1/4 8:00:00"
+        },
+        {
+          "label": "終了日時",
+          "value": "2027/1/4 9:00:00"
+        },
+        {
+          "label": "利用目的",
+          "value": "[e2e] RSV-NEW-TC-054 承認が必要なリソースで繰り返すと、作られた3件がすべて承認待ちと表示される (mxya54n0, reservations-new.spec.ts, 申請後の結果と画面遷移)"
+        },
+        {
+          "label": "参加人数",
+          "value": "2"
+        },
+        {
+          "label": "繰り返し",
+          "value": "毎週"
+        },
+        {
+          "label": "繰り返しの終了日",
+          "value": "2027/1/20"
+        }
+      ]
+    }
+  }
+}
