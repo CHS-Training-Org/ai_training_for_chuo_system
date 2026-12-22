@@ -1,5 +1,6 @@
 package com.example.bookflow.presentation;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
@@ -312,6 +313,387 @@ class ReservationControllerTest extends BaseControllerTest {
     mockMvc
         .perform(post("/api/reservations").contentType(MediaType.APPLICATION_JSON).content(body))
         .andExpect(status().isUnauthorized());
+  }
+
+  // ---------------------------------------------------------------------------
+  // POST /api/reservations — 繰り返し予約（recurrenceType / recurrenceUntil）
+  // ---------------------------------------------------------------------------
+  // 動的に作成した予約は、@AfterEach が requester_id で（承認ステップを含めて）削除する。
+
+  /** 繰り返しの設定つきの申請の本文を作る。{@code until} が null のときは、{@code recurrenceUntil} を含めない。 */
+  private static String recurringBody(
+      UUID resourceId, String startAt, String endAt, String type, String until) {
+    String untilPart = until == null ? "" : ", \"recurrenceUntil\": \"" + until + "\"";
+    return """
+        {
+          "resourceId": "%s",
+          "startAt": "%s",
+          "endAt": "%s",
+          "purpose": "定例会議",
+          "recurrenceType": "%s"%s
+        }
+        """
+        .formatted(resourceId, startAt, endAt, type, untilPart);
+  }
+
+  private int countReservationsOf(UUID resourceId, LocalDateTime from, LocalDateTime to) {
+    return jdbcTemplate.queryForObject(
+        "SELECT COUNT(*) FROM reservations WHERE requester_id = ? AND resource_id = ?"
+            + " AND start_at >= ? AND start_at <= ?",
+        Integer.class,
+        MEMBER_ID,
+        resourceId,
+        from,
+        to);
+  }
+
+  @Test
+  @WithMockMember
+  void create_recurrenceTypeNone_returnsSingleObjectAndIgnoresRecurrenceUntil() throws Exception {
+    String body =
+        recurringBody(
+            RESOURCE_NO_APPROVAL_ID,
+            "2025-08-04T10:00:00",
+            "2025-08-04T12:00:00",
+            "NONE",
+            "2025-08-25");
+
+    // 従来どおり、単一のオブジェクト（配列ではない）
+    mockMvc
+        .perform(post("/api/reservations").contentType(MediaType.APPLICATION_JSON).content(body))
+        .andExpect(status().isCreated())
+        .andExpect(jsonPath("$.id").isNotEmpty())
+        .andExpect(jsonPath("$.status").value("APPROVED"))
+        .andExpect(jsonPath("$.startAt").value("2025-08-04T10:00:00"));
+
+    // 1 件だけ作られ、recurrenceUntil は保存されない
+    assertThat(
+            countReservationsOf(
+                RESOURCE_NO_APPROVAL_ID,
+                LocalDateTime.of(2025, 8, 1, 0, 0),
+                LocalDateTime.of(2025, 8, 31, 0, 0)))
+        .isEqualTo(1);
+    assertThat(
+            jdbcTemplate.queryForObject(
+                "SELECT recurrence_type FROM reservations WHERE requester_id = ?"
+                    + " AND start_at = ?",
+                String.class,
+                MEMBER_ID,
+                LocalDateTime.of(2025, 8, 4, 10, 0)))
+        .isEqualTo("NONE");
+    assertThat(
+            jdbcTemplate.queryForObject(
+                "SELECT recurrence_until FROM reservations WHERE requester_id = ?"
+                    + " AND start_at = ?",
+                java.sql.Date.class,
+                MEMBER_ID,
+                LocalDateTime.of(2025, 8, 4, 10, 0)))
+        .isNull();
+  }
+
+  @Test
+  @WithMockMember
+  void create_withoutRecurrenceFields_createsOneReservationWithTypeNone() throws Exception {
+    // 既存の seed（recurrence_type を列挙しない INSERT）も、DEFAULT 'NONE' で動く
+    assertThat(
+            jdbcTemplate.queryForObject(
+                "SELECT recurrence_type FROM reservations WHERE id = ?",
+                String.class,
+                RESERVATION_MEMBER_ID))
+        .isEqualTo("NONE");
+  }
+
+  @Test
+  @WithMockMember
+  void create_weekly_returns201WithArrayInAscendingOrder() throws Exception {
+    // 2025-08-04（月）から 8/25（月）まで毎週 → 4 件
+    String body =
+        recurringBody(
+            RESOURCE_NO_APPROVAL_ID,
+            "2025-08-04T10:00:00",
+            "2025-08-04T12:00:00",
+            "WEEKLY",
+            "2025-08-25");
+
+    mockMvc
+        .perform(post("/api/reservations").contentType(MediaType.APPLICATION_JSON).content(body))
+        .andExpect(status().isCreated())
+        .andExpect(jsonPath("$.length()").value(4))
+        .andExpect(jsonPath("$[0].startAt").value("2025-08-04T10:00:00"))
+        .andExpect(jsonPath("$[0].endAt").value("2025-08-04T12:00:00"))
+        .andExpect(jsonPath("$[1].startAt").value("2025-08-11T10:00:00"))
+        .andExpect(jsonPath("$[2].startAt").value("2025-08-18T10:00:00"))
+        .andExpect(jsonPath("$[3].startAt").value("2025-08-25T10:00:00"))
+        .andExpect(jsonPath("$[0].status").value("APPROVED"))
+        .andExpect(jsonPath("$[3].status").value("APPROVED"));
+  }
+
+  @Test
+  @WithMockMember
+  void create_weekly_savesRecurrenceSettingsOnEveryReservation() throws Exception {
+    String body =
+        recurringBody(
+            RESOURCE_NO_APPROVAL_ID,
+            "2025-08-04T10:00:00",
+            "2025-08-04T12:00:00",
+            "WEEKLY",
+            "2025-08-25");
+
+    mockMvc
+        .perform(post("/api/reservations").contentType(MediaType.APPLICATION_JSON).content(body))
+        .andExpect(status().isCreated());
+
+    assertThat(
+            jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM reservations WHERE requester_id = ?"
+                    + " AND recurrence_type = 'WEEKLY' AND recurrence_until = ?",
+                Integer.class,
+                MEMBER_ID,
+                java.sql.Date.valueOf("2025-08-25")))
+        .isEqualTo(4);
+  }
+
+  @Test
+  @WithMockMember
+  void create_monthlyFromJan31_clampsToTheLastDayOfEachMonth() throws Exception {
+    String body =
+        recurringBody(
+            RESOURCE_NO_APPROVAL_ID,
+            "2025-01-31T10:00:00",
+            "2025-01-31T12:00:00",
+            "MONTHLY",
+            "2025-04-30");
+
+    mockMvc
+        .perform(post("/api/reservations").contentType(MediaType.APPLICATION_JSON).content(body))
+        .andExpect(status().isCreated())
+        .andExpect(jsonPath("$.length()").value(4))
+        .andExpect(jsonPath("$[0].startAt").value("2025-01-31T10:00:00"))
+        .andExpect(jsonPath("$[1].startAt").value("2025-02-28T10:00:00"))
+        .andExpect(jsonPath("$[2].startAt").value("2025-03-31T10:00:00"))
+        .andExpect(jsonPath("$[3].startAt").value("2025-04-30T10:00:00"));
+  }
+
+  @Test
+  @WithMockMember
+  void create_weeklyOnApprovalRequiredResource_createsPendingReservationsAndOneStepEach()
+      throws Exception {
+    String body =
+        recurringBody(
+            RESOURCE_WITH_APPROVAL_ID,
+            "2025-08-04T10:00:00",
+            "2025-08-04T12:00:00",
+            "WEEKLY",
+            "2025-08-18");
+
+    mockMvc
+        .perform(post("/api/reservations").contentType(MediaType.APPLICATION_JSON).content(body))
+        .andExpect(status().isCreated())
+        .andExpect(jsonPath("$.length()").value(3))
+        .andExpect(jsonPath("$[0].status").value("PENDING"))
+        .andExpect(jsonPath("$[2].status").value("PENDING"));
+
+    // 予約 1 件ごとに、承認ステップが 1 件ずつ作られる
+    assertThat(
+            jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM approval_steps WHERE reservation_id IN"
+                    + " (SELECT id FROM reservations WHERE requester_id = ? AND resource_id = ?)",
+                Integer.class,
+                MEMBER_ID,
+                RESOURCE_WITH_APPROVAL_ID))
+        .isEqualTo(3);
+  }
+
+  @Test
+  @WithMockMember
+  void create_weeklyOneOccurrenceConflicts_returns409AndCreatesNothing() throws Exception {
+    // 6/3（火）から毎週。2 件目の 6/10 10:00-12:00 が、seed の MEMBER の確定予約と重複
+    String body =
+        recurringBody(
+            RESOURCE_NO_APPROVAL_ID,
+            "2025-06-03T10:00:00",
+            "2025-06-03T12:00:00",
+            "WEEKLY",
+            "2025-06-17");
+
+    mockMvc
+        .perform(post("/api/reservations").contentType(MediaType.APPLICATION_JSON).content(body))
+        .andExpect(status().isConflict())
+        .andExpect(jsonPath("$.code").value("RESERVATION_CONFLICT"));
+
+    // 全件ロールバック: 重複していない 6/3 と 6/17 も、作られていない
+    assertThat(
+            jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM reservations WHERE requester_id = ?"
+                    + " AND start_at IN (?, ?)",
+                Integer.class,
+                MEMBER_ID,
+                LocalDateTime.of(2025, 6, 3, 10, 0),
+                LocalDateTime.of(2025, 6, 17, 10, 0)))
+        .isEqualTo(0);
+  }
+
+  @Test
+  @WithMockMember
+  void create_weeklyGeneratedPeriodsOverlapEachOther_returns409AndCreatesNothing()
+      throws Exception {
+    // 所要時間が 8 日で、間隔（7 日）以上 → 生成した時間帯どうしが重複する
+    String body =
+        recurringBody(
+            RESOURCE_NO_APPROVAL_ID,
+            "2025-09-01T10:00:00",
+            "2025-09-09T10:00:00",
+            "WEEKLY",
+            "2025-09-15");
+
+    mockMvc
+        .perform(post("/api/reservations").contentType(MediaType.APPLICATION_JSON).content(body))
+        .andExpect(status().isConflict())
+        .andExpect(jsonPath("$.code").value("RESERVATION_CONFLICT"));
+
+    assertThat(
+            countReservationsOf(
+                RESOURCE_NO_APPROVAL_ID,
+                LocalDateTime.of(2025, 9, 1, 0, 0),
+                LocalDateTime.of(2025, 9, 30, 0, 0)))
+        .isEqualTo(0);
+  }
+
+  @Test
+  @WithMockMember
+  void create_weeklyExactlyTwentyOccurrences_returns201() throws Exception {
+    // 2025-09-01 から 19 週後の 2026-01-12 まで → 20 件
+    String body =
+        recurringBody(
+            RESOURCE_NO_APPROVAL_ID,
+            "2025-09-01T10:00:00",
+            "2025-09-01T12:00:00",
+            "WEEKLY",
+            "2026-01-12");
+
+    mockMvc
+        .perform(post("/api/reservations").contentType(MediaType.APPLICATION_JSON).content(body))
+        .andExpect(status().isCreated())
+        .andExpect(jsonPath("$.length()").value(20));
+  }
+
+  @Test
+  @WithMockMember
+  void create_weeklyMoreThanTwentyOccurrences_returns422AndCreatesNothing() throws Exception {
+    // 2025-09-01 から 20 週後の 2026-01-19 まで → 21 件（上限超過）
+    String body =
+        recurringBody(
+            RESOURCE_NO_APPROVAL_ID,
+            "2025-09-01T10:00:00",
+            "2025-09-01T12:00:00",
+            "WEEKLY",
+            "2026-01-19");
+
+    mockMvc
+        .perform(post("/api/reservations").contentType(MediaType.APPLICATION_JSON).content(body))
+        .andExpect(status().isUnprocessableEntity())
+        .andExpect(jsonPath("$.code").value("VALIDATION_ERROR"))
+        .andExpect(jsonPath("$.message").value(org.hamcrest.Matchers.containsString("20 件")));
+
+    assertThat(
+            countReservationsOf(
+                RESOURCE_NO_APPROVAL_ID,
+                LocalDateTime.of(2025, 9, 1, 0, 0),
+                LocalDateTime.of(2026, 2, 1, 0, 0)))
+        .isEqualTo(0);
+  }
+
+  @Test
+  @WithMockMember
+  void create_weeklyWithoutRecurrenceUntil_returns422() throws Exception {
+    String body =
+        recurringBody(
+            RESOURCE_NO_APPROVAL_ID, "2025-08-04T10:00:00", "2025-08-04T12:00:00", "WEEKLY", null);
+
+    mockMvc
+        .perform(post("/api/reservations").contentType(MediaType.APPLICATION_JSON).content(body))
+        .andExpect(status().isUnprocessableEntity())
+        .andExpect(jsonPath("$.code").value("VALIDATION_ERROR"));
+  }
+
+  @Test
+  @WithMockMember
+  void create_monthlyWithRecurrenceUntilBeforeStartDate_returns422() throws Exception {
+    String body =
+        recurringBody(
+            RESOURCE_NO_APPROVAL_ID,
+            "2025-08-04T10:00:00",
+            "2025-08-04T12:00:00",
+            "MONTHLY",
+            "2025-08-03");
+
+    mockMvc
+        .perform(post("/api/reservations").contentType(MediaType.APPLICATION_JSON).content(body))
+        .andExpect(status().isUnprocessableEntity())
+        .andExpect(jsonPath("$.code").value("VALIDATION_ERROR"));
+  }
+
+  @Test
+  @WithMockMember
+  void create_unknownRecurrenceType_returns400() throws Exception {
+    String body =
+        recurringBody(
+            RESOURCE_NO_APPROVAL_ID,
+            "2025-08-04T10:00:00",
+            "2025-08-04T12:00:00",
+            "DAILY",
+            "2025-08-25");
+
+    mockMvc
+        .perform(post("/api/reservations").contentType(MediaType.APPLICATION_JSON).content(body))
+        .andExpect(status().isBadRequest());
+  }
+
+  @Test
+  void create_weeklyUnauthenticated_returns401() throws Exception {
+    String body =
+        recurringBody(
+            RESOURCE_NO_APPROVAL_ID,
+            "2025-08-04T10:00:00",
+            "2025-08-04T12:00:00",
+            "WEEKLY",
+            "2025-08-25");
+
+    mockMvc
+        .perform(post("/api/reservations").contentType(MediaType.APPLICATION_JSON).content(body))
+        .andExpect(status().isUnauthorized());
+  }
+
+  @Test
+  @WithMockMember
+  void create_weekly_eachReservationCanBeCancelledIndependently() throws Exception {
+    String body =
+        recurringBody(
+            RESOURCE_NO_APPROVAL_ID,
+            "2025-08-04T10:00:00",
+            "2025-08-04T12:00:00",
+            "WEEKLY",
+            "2025-08-18");
+    String json =
+        mockMvc
+            .perform(
+                post("/api/reservations").contentType(MediaType.APPLICATION_JSON).content(body))
+            .andExpect(status().isCreated())
+            .andReturn()
+            .getResponse()
+            .getContentAsString();
+    String firstId = com.jayway.jsonpath.JsonPath.read(json, "$[0].id");
+    String secondId = com.jayway.jsonpath.JsonPath.read(json, "$[1].id");
+
+    // 1 件目だけをキャンセルしても、2 件目は影響を受けない（それぞれ独立した予約）
+    mockMvc
+        .perform(post("/api/reservations/" + firstId + "/cancel"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.status").value("CANCELLED"));
+    mockMvc
+        .perform(get("/api/reservations/" + secondId))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.status").value("APPROVED"));
   }
 
   // ---------------------------------------------------------------------------

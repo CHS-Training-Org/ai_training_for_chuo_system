@@ -1,9 +1,11 @@
 package com.example.bookflow.application;
 
+import com.example.bookflow.application.RecurrenceScheduleGenerator.ReservationPeriod;
 import com.example.bookflow.application.exception.BusinessException;
 import com.example.bookflow.application.exception.ErrorCode;
 import com.example.bookflow.application.exception.ReservationConflictException;
 import com.example.bookflow.application.exception.ResourceNotFoundException;
+import com.example.bookflow.domain.RecurrenceType;
 import com.example.bookflow.domain.Reservation;
 import com.example.bookflow.domain.ReservationRepository;
 import com.example.bookflow.domain.ReservationStatus;
@@ -14,6 +16,8 @@ import com.example.bookflow.domain.User;
 import com.example.bookflow.presentation.dto.CreateReservationRequest;
 import com.example.bookflow.presentation.dto.ReservationResponse;
 import com.example.bookflow.presentation.dto.UpdateReservationRequest;
+import java.time.LocalDate;
+import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
 import java.util.UUID;
@@ -181,6 +185,106 @@ public class ReservationService {
     }
 
     return ReservationResponse.from(saved);
+  }
+
+  // ---------------------------------------------------------------------------
+  // 繰り返し予約の一括申請
+  // ---------------------------------------------------------------------------
+
+  /**
+   * 繰り返し予約（毎週・毎月）を一括で申請する。1 件でも重複があれば、全件を作らない。
+   *
+   * <p>全体が 1 トランザクションで、途中で例外が出れば、全件がロールバックされる。保存の前に、すべての重複を判定する（保存した予約が、次の重複判定に影響しない）。
+   *
+   * <ol>
+   *   <li>リソース存在確認（404）。悲観ロックで取得し、以降の重複チェックを直列化する
+   *   <li>日時整合性チェック（endAt &gt; startAt。422）
+   *   <li>繰り返しの設定の検証（終了日の必須、開始日時の日付以降。422 {@code VALIDATION_ERROR}）
+   *   <li>時間帯の生成（{@link RecurrenceScheduleGenerator}。20 件を超えたら 422 {@code VALIDATION_ERROR}）
+   *   <li>生成した時間帯どうしの重複チェック（409 {@code RESERVATION_CONFLICT}）
+   *   <li>生成した時間帯ごとに、既存予約との重複チェック（{@link #checkConflict}。409 {@code RESERVATION_CONFLICT}）
+   *   <li>{@code requires_approval} に応じてステータスを決定し、予約を保存
+   *   <li>{@code requires_approval=true} の場合、予約 1 件ごとに承認ステップを生成
+   * </ol>
+   *
+   * @param req 予約申請リクエスト（{@code recurrenceType} は {@code WEEKLY} / {@code MONTHLY}）
+   * @param requester 申請ユーザー
+   * @return 作成した予約の一覧（開始日時の昇順）
+   * @throws IllegalArgumentException recurrenceType が {@code NONE} または null の場合（呼び出し側の誤り）
+   */
+  public List<ReservationResponse> createRecurring(CreateReservationRequest req, User requester) {
+    RecurrenceType type = req.recurrenceType();
+    if (type == null || type == RecurrenceType.NONE) {
+      throw new IllegalArgumentException("createRecurring は WEEKLY / MONTHLY のときだけ呼べます: " + type);
+    }
+
+    // 1. リソース存在確認（悲観ロックで取得し、以降の重複チェックを直列化）
+    Resource resource =
+        resourceRepository
+            .findByIdForUpdate(req.resourceId())
+            .orElseThrow(() -> new ResourceNotFoundException("リソースが存在しません: " + req.resourceId()));
+
+    // 2. 日時整合性チェック
+    if (!req.endAt().isAfter(req.startAt())) {
+      throw new BusinessException(ErrorCode.VALIDATION_ERROR, "終了日時は開始日時より後に設定してください。");
+    }
+
+    // 3. 繰り返しの設定の検証
+    LocalDate until = req.recurrenceUntil();
+    if (until == null) {
+      throw new BusinessException(ErrorCode.VALIDATION_ERROR, "繰り返しの終了日は必須です。");
+    }
+    if (until.isBefore(req.startAt().toLocalDate())) {
+      throw new BusinessException(ErrorCode.VALIDATION_ERROR, "繰り返しの終了日は、開始日以降の日付を指定してください。");
+    }
+
+    // 4. 時間帯の生成（20 件を超えたら例外）
+    List<ReservationPeriod> periods =
+        RecurrenceScheduleGenerator.generate(type, req.startAt(), req.endAt(), until);
+
+    // 5. 生成した時間帯どうしの重複チェック（所要時間が繰り返しの間隔以上のときに起こりうる）
+    checkConflictAmong(periods);
+
+    // 6. 既存予約との重複チェック（保存の前に、すべて判定する）
+    for (ReservationPeriod period : periods) {
+      checkConflict(resource.getId(), null, period.startAt(), period.endAt());
+    }
+
+    // 7. ステータス決定と保存、8. 承認ステップの生成（予約 1 件ごと）
+    ReservationStatus status =
+        resource.isRequiresApproval() ? ReservationStatus.PENDING : ReservationStatus.APPROVED;
+    List<ReservationResponse> responses = new ArrayList<>();
+    for (ReservationPeriod period : periods) {
+      Reservation saved =
+          reservationRepository.save(
+              Reservation.create(
+                      resource,
+                      requester,
+                      period.startAt(),
+                      period.endAt(),
+                      req.purpose(),
+                      req.attendeesCount(),
+                      status)
+                  .withRecurrence(type, until));
+      if (resource.isRequiresApproval()) {
+        approvalService.createInitialStep(saved);
+      }
+      responses.add(ReservationResponse.from(saved));
+    }
+    return responses;
+  }
+
+  /** 生成した時間帯どうしが重複していないかを確認する（重複があれば 409）。 */
+  private void checkConflictAmong(List<ReservationPeriod> periods) {
+    for (int i = 0; i < periods.size(); i++) {
+      for (int j = i + 1; j < periods.size(); j++) {
+        ReservationPeriod a = periods.get(i);
+        ReservationPeriod b = periods.get(j);
+        if (ResourceService.overlaps(a.startAt(), a.endAt(), b.startAt(), b.endAt())) {
+          throw new ReservationConflictException();
+        }
+      }
+    }
   }
 
   // ---------------------------------------------------------------------------

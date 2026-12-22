@@ -24,7 +24,8 @@ test("予約を申請すると一覧画面に遷移する", async ({ page }, tes
 
   await page.goto("/reservations/new");
 
-  await page.getByRole("combobox").click();
+  // 繰り返しの選択欄も combobox のため、名前（ラベル）でリソース選択欄に絞る
+  await page.getByRole("combobox", { name: "リソース *" }).click();
   await page.getByRole("option", { name: /^プロジェクターA/ }).click();
   await page.getByLabel("開始日時 *").fill(toDatetimeLocal(start));
   await page.getByLabel("終了日時 *").fill(toDatetimeLocal(end));

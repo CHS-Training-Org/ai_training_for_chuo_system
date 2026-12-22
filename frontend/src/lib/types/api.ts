@@ -124,6 +124,27 @@ export const ReservationResponseSchema = z.object({
 });
 export type ReservationResponse = z.infer<typeof ReservationResponseSchema>;
 
+/**
+ * POST /api/reservations の応答。
+ * 繰り返さないときは単一の予約、繰り返し（WEEKLY / MONTHLY）のときは予約の配列（開始日時の昇順）。
+ */
+export const CreateReservationResultSchema = z.union([
+  ReservationResponseSchema,
+  z.array(ReservationResponseSchema),
+]);
+export type CreateReservationResult = z.infer<typeof CreateReservationResultSchema>;
+
+/**
+ * createReservationAction の戻り値。
+ *
+ * Server Action の中で投げた例外は、ブラウザ側へ、元の型（ApiClientError）のままでは届かない
+ * （`instanceof ApiClientError` が偽になり、エラー画面になる）。このため、想定内の業務エラー
+ * （重複 409、繰り返しの上限超過・設定の不正 422）は、例外ではなく値として返す。
+ */
+export type CreateReservationOutcome =
+  | { ok: true; data: CreateReservationResult }
+  | { ok: false; code: "RESERVATION_CONFLICT" | "VALIDATION_ERROR"; message: string };
+
 // ---------------------------------------------------------------------------
 // ApprovalStepResponse (api-spec.md §承認)
 // ---------------------------------------------------------------------------
