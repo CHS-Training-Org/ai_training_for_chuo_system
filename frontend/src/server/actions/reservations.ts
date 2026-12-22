@@ -1,7 +1,12 @@
 "use server";
 
-import { createApiClient } from "@/lib/api-client";
-import { ReservationResponseSchema, type ReservationResponse } from "@/lib/types/api";
+import { ApiClientError, createApiClient } from "@/lib/api-client";
+import {
+  CreateReservationResultSchema,
+  ReservationResponseSchema,
+  type CreateReservationOutcome,
+  type ReservationResponse,
+} from "@/lib/types/api";
 import { getAccessToken } from "@/lib/session";
 import type { CreateReservationInput, UpdateReservationInput } from "@/lib/schemas/reservation";
 
@@ -61,18 +66,41 @@ export async function getReservationAction(id: string): Promise<ReservationRespo
  * 予約を申請する（201 Created）。
  *
  * {@code requires_approval=false} → 即 APPROVED、{@code true} → PENDING。
- * 重複時は ApiClientError(code='RESERVATION_CONFLICT', status=409) をスロー。
+ *
+ * 繰り返し（recurrenceType が WEEKLY / MONTHLY）のときは、複数の予約を一括で作り、予約の配列を返す。
+ * 繰り返さないとき（NONE または未指定）は、従来どおり単一の予約を返す。
+ *
+ * 想定内の業務エラーは、例外ではなく `{ ok: false, code, message }` で返す
+ * （Server Action で投げた例外は、ブラウザ側で元の型のまま受け取れず、エラー画面になるため）。
+ * - 重複（409 RESERVATION_CONFLICT。繰り返しでは、1 件も予約は作られない）
+ * - 繰り返しの 20 件の上限超過、終了日の不正など（422 VALIDATION_ERROR。予約は 1 件も作られない）
+ * それ以外のエラー（認証切れ、サーバーエラーなど）は、従来どおり例外として投げる。
  */
 export async function createReservationAction(
   input: CreateReservationInput,
-): Promise<ReservationResponse> {
+): Promise<CreateReservationOutcome> {
   const client = createApiClient(getAccessToken);
+  const { recurrenceType, recurrenceUntil, ...rest } = input;
+  const isRecurring = recurrenceType === "WEEKLY" || recurrenceType === "MONTHLY";
   const body = {
-    ...input,
+    ...rest,
     startAt: toIsoWithSeconds(input.startAt),
     endAt: toIsoWithSeconds(input.endAt),
+    // 「繰り返さない」のときは、繰り返しの項目を含めない（従来と同じ内容を送る）
+    ...(isRecurring ? { recurrenceType, recurrenceUntil: recurrenceUntil || undefined } : {}),
   };
-  return client.post("/reservations", body, ReservationResponseSchema);
+  try {
+    const data = await client.post("/reservations", body, CreateReservationResultSchema);
+    return { ok: true, data };
+  } catch (err) {
+    if (
+      err instanceof ApiClientError &&
+      (err.code === "RESERVATION_CONFLICT" || err.code === "VALIDATION_ERROR")
+    ) {
+      return { ok: false, code: err.code, message: err.message };
+    }
+    throw err;
+  }
 }
 
 /**

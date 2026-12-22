@@ -5,12 +5,17 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyCollection;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.lenient;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import com.example.bookflow.application.exception.BusinessException;
 import com.example.bookflow.application.exception.ReservationConflictException;
 import com.example.bookflow.application.exception.ResourceNotFoundException;
+import com.example.bookflow.domain.RecurrenceType;
 import com.example.bookflow.domain.Reservation;
 import com.example.bookflow.domain.ReservationRepository;
 import com.example.bookflow.domain.ReservationStatus;
@@ -23,6 +28,7 @@ import com.example.bookflow.presentation.dto.CreateReservationRequest;
 import com.example.bookflow.presentation.dto.ReservationResponse;
 import com.example.bookflow.presentation.dto.UpdateReservationRequest;
 import java.lang.reflect.Field;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
@@ -31,6 +37,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -160,7 +167,7 @@ class ReservationServiceTest {
     @Test
     void create_noConflictRequiresApprovalFalse_returnsApproved() {
       CreateReservationRequest req =
-          new CreateReservationRequest(resourceId, start, end, "週次ミーティング", 5);
+          new CreateReservationRequest(resourceId, start, end, "週次ミーティング", 5, null, null);
 
       ReservationResponse response = reservationService.create(req, requester);
 
@@ -172,7 +179,7 @@ class ReservationServiceTest {
     void create_noConflictRequiresApprovalTrue_returnsPending() throws Exception {
       setField(resource, "requiresApproval", true);
       CreateReservationRequest req =
-          new CreateReservationRequest(resourceId, start, end, "承認が必要な会議", null);
+          new CreateReservationRequest(resourceId, start, end, "承認が必要な会議", null, null, null);
 
       ReservationResponse response = reservationService.create(req, requester);
 
@@ -194,7 +201,7 @@ class ReservationServiceTest {
           .thenReturn(List.of(existing));
 
       CreateReservationRequest req =
-          new CreateReservationRequest(resourceId, start, end, "テスト", null);
+          new CreateReservationRequest(resourceId, start, end, "テスト", null, null, null);
 
       assertThatThrownBy(() -> reservationService.create(req, requester))
           .isInstanceOf(ReservationConflictException.class);
@@ -215,7 +222,7 @@ class ReservationServiceTest {
           .thenReturn(List.of(existing));
 
       CreateReservationRequest req =
-          new CreateReservationRequest(resourceId, start, end, "テスト", null);
+          new CreateReservationRequest(resourceId, start, end, "テスト", null, null, null);
 
       ReservationResponse response = reservationService.create(req, requester);
 
@@ -225,7 +232,8 @@ class ReservationServiceTest {
     @Test
     void create_endBeforeStart_throwsBusinessException() {
       CreateReservationRequest req =
-          new CreateReservationRequest(resourceId, end, start, "テスト", null); // endAt < startAt
+          new CreateReservationRequest(
+              resourceId, end, start, "テスト", null, null, null); // endAt < startAt
 
       assertThatThrownBy(() -> reservationService.create(req, requester))
           .isInstanceOf(BusinessException.class);
@@ -237,10 +245,282 @@ class ReservationServiceTest {
       when(resourceRepository.findByIdForUpdate(unknownId)).thenReturn(Optional.empty());
 
       CreateReservationRequest req =
-          new CreateReservationRequest(unknownId, start, end, "テスト", null);
+          new CreateReservationRequest(unknownId, start, end, "テスト", null, null, null);
 
       assertThatThrownBy(() -> reservationService.create(req, requester))
           .isInstanceOf(ResourceNotFoundException.class);
+    }
+  }
+
+  // ---------------------------------------------------------------------------
+  // createRecurring — 繰り返し予約の一括申請
+  // ---------------------------------------------------------------------------
+
+  @Nested
+  class CreateRecurring {
+
+    private final UUID resourceId = UUID.fromString("20000000-0000-0000-0000-000000000101");
+    private final UUID userId = UUID.fromString("20000000-0000-0000-0000-000000000102");
+    // 2025-06-02 は月曜日
+    private final LocalDateTime start = LocalDateTime.of(2025, 6, 2, 10, 0);
+    private final LocalDateTime end = LocalDateTime.of(2025, 6, 2, 12, 0);
+
+    private Resource resource;
+    private User requester;
+
+    @BeforeEach
+    void setUp() {
+      resource = makeResource(resourceId, false);
+      requester = makeUser(userId, Role.MEMBER);
+      lenient()
+          .when(resourceRepository.findByIdForUpdate(resourceId))
+          .thenReturn(Optional.of(resource));
+      lenient()
+          .when(reservationRepository.findByResource_IdAndStatusIn(eq(resourceId), anyCollection()))
+          .thenReturn(List.of());
+      lenient()
+          .when(reservationRepository.save(any(Reservation.class)))
+          .thenAnswer(inv -> inv.getArgument(0));
+      lenient().doNothing().when(approvalService).createInitialStep(any(Reservation.class));
+    }
+
+    private CreateReservationRequest request(
+        LocalDateTime startAt, LocalDateTime endAt, RecurrenceType type, LocalDate until) {
+      return new CreateReservationRequest(resourceId, startAt, endAt, "定例会議", 5, type, until);
+    }
+
+    @Test
+    void createRecurring_weekly_savesOneReservationPerWeekAndReturnsThemInOrder() {
+      // 6/2（月）から 6/23（月）まで毎週 → 4 件（終了日の当日を含む）
+      CreateReservationRequest req =
+          request(start, end, RecurrenceType.WEEKLY, LocalDate.of(2025, 6, 23));
+
+      List<ReservationResponse> responses = reservationService.createRecurring(req, requester);
+
+      assertThat(responses).hasSize(4);
+      assertThat(responses)
+          .extracting(ReservationResponse::startAt)
+          .containsExactly(
+              LocalDateTime.of(2025, 6, 2, 10, 0),
+              LocalDateTime.of(2025, 6, 9, 10, 0),
+              LocalDateTime.of(2025, 6, 16, 10, 0),
+              LocalDateTime.of(2025, 6, 23, 10, 0));
+      assertThat(responses)
+          .extracting(ReservationResponse::endAt)
+          .containsExactly(
+              LocalDateTime.of(2025, 6, 2, 12, 0),
+              LocalDateTime.of(2025, 6, 9, 12, 0),
+              LocalDateTime.of(2025, 6, 16, 12, 0),
+              LocalDateTime.of(2025, 6, 23, 12, 0));
+      assertThat(responses).extracting(ReservationResponse::status).containsOnly("APPROVED");
+    }
+
+    @Test
+    void createRecurring_weekly_savesRecurrenceSettingsOnEveryReservation() {
+      CreateReservationRequest req =
+          request(start, end, RecurrenceType.WEEKLY, LocalDate.of(2025, 6, 16));
+
+      reservationService.createRecurring(req, requester);
+
+      ArgumentCaptor<Reservation> captor = ArgumentCaptor.forClass(Reservation.class);
+      verify(reservationRepository, times(3)).save(captor.capture());
+      assertThat(captor.getAllValues())
+          .allSatisfy(
+              r -> {
+                assertThat(r.getRecurrenceType()).isEqualTo(RecurrenceType.WEEKLY);
+                assertThat(r.getRecurrenceUntil()).isEqualTo(LocalDate.of(2025, 6, 16));
+              });
+    }
+
+    @Test
+    void createRecurring_monthlyFromEndOfMonth_clampsToLastDayOfEachMonth() {
+      // 1/31 から毎月 → 1/31、2/28、3/31、4/30（毎回、最初の開始日を基準にする）
+      CreateReservationRequest req =
+          request(
+              LocalDateTime.of(2025, 1, 31, 10, 0),
+              LocalDateTime.of(2025, 1, 31, 12, 0),
+              RecurrenceType.MONTHLY,
+              LocalDate.of(2025, 4, 30));
+
+      List<ReservationResponse> responses = reservationService.createRecurring(req, requester);
+
+      assertThat(responses)
+          .extracting(r -> r.startAt().toLocalDate())
+          .containsExactly(
+              LocalDate.of(2025, 1, 31),
+              LocalDate.of(2025, 2, 28),
+              LocalDate.of(2025, 3, 31),
+              LocalDate.of(2025, 4, 30));
+    }
+
+    @Test
+    void createRecurring_requiresApproval_createsPendingReservationsAndOneApprovalStepEach()
+        throws Exception {
+      setField(resource, "requiresApproval", true);
+      CreateReservationRequest req =
+          request(start, end, RecurrenceType.WEEKLY, LocalDate.of(2025, 6, 16));
+
+      List<ReservationResponse> responses = reservationService.createRecurring(req, requester);
+
+      assertThat(responses).extracting(ReservationResponse::status).containsOnly("PENDING");
+      verify(approvalService, times(3)).createInitialStep(any(Reservation.class));
+    }
+
+    @Test
+    void createRecurring_noApprovalRequired_doesNotCreateApprovalSteps() {
+      CreateReservationRequest req =
+          request(start, end, RecurrenceType.WEEKLY, LocalDate.of(2025, 6, 16));
+
+      reservationService.createRecurring(req, requester);
+
+      verify(approvalService, never()).createInitialStep(any(Reservation.class));
+    }
+
+    @Test
+    void createRecurring_oneOccurrenceConflictsWithExisting_throwsAndSavesNothing() {
+      // 2 件目（6/9 10:00-12:00）に、既存の承認済み予約が重なる
+      Reservation existing =
+          makeReservation(
+              UUID.randomUUID(),
+              resource,
+              requester,
+              LocalDateTime.of(2025, 6, 9, 11, 0),
+              LocalDateTime.of(2025, 6, 9, 13, 0),
+              ReservationStatus.APPROVED);
+      when(reservationRepository.findByResource_IdAndStatusIn(eq(resourceId), anyCollection()))
+          .thenReturn(List.of(existing));
+      CreateReservationRequest req =
+          request(start, end, RecurrenceType.WEEKLY, LocalDate.of(2025, 6, 23));
+
+      assertThatThrownBy(() -> reservationService.createRecurring(req, requester))
+          .isInstanceOf(ReservationConflictException.class);
+
+      // 保存の前に、すべての重複を判定する（1 件も保存されない）
+      verify(reservationRepository, never()).save(any(Reservation.class));
+      verify(approvalService, never()).createInitialStep(any(Reservation.class));
+    }
+
+    @Test
+    void createRecurring_generatedPeriodsOverlapEachOther_throwsAndSavesNothing() {
+      // 所要時間（8 日）が間隔（7 日）以上のため、生成した時間帯どうしが重なる
+      CreateReservationRequest req =
+          request(start, start.plusDays(8), RecurrenceType.WEEKLY, LocalDate.of(2025, 6, 16));
+
+      assertThatThrownBy(() -> reservationService.createRecurring(req, requester))
+          .isInstanceOf(ReservationConflictException.class);
+
+      verify(reservationRepository, never()).save(any(Reservation.class));
+    }
+
+    @Test
+    void createRecurring_untilIsNull_throwsValidationErrorAndSavesNothing() {
+      CreateReservationRequest req = request(start, end, RecurrenceType.WEEKLY, null);
+
+      assertThatThrownBy(() -> reservationService.createRecurring(req, requester))
+          .isInstanceOfSatisfying(
+              BusinessException.class, e -> assertThat(e.getCode()).isEqualTo("VALIDATION_ERROR"));
+
+      verify(reservationRepository, never()).save(any(Reservation.class));
+    }
+
+    @Test
+    void createRecurring_untilBeforeStartDate_throwsValidationErrorAndSavesNothing() {
+      CreateReservationRequest req =
+          request(start, end, RecurrenceType.MONTHLY, LocalDate.of(2025, 6, 1));
+
+      assertThatThrownBy(() -> reservationService.createRecurring(req, requester))
+          .isInstanceOfSatisfying(
+              BusinessException.class, e -> assertThat(e.getCode()).isEqualTo("VALIDATION_ERROR"));
+
+      verify(reservationRepository, never()).save(any(Reservation.class));
+    }
+
+    @Test
+    void createRecurring_untilSameDayAsStart_createsExactlyOneReservation() {
+      CreateReservationRequest req =
+          request(start, end, RecurrenceType.WEEKLY, LocalDate.of(2025, 6, 2));
+
+      List<ReservationResponse> responses = reservationService.createRecurring(req, requester);
+
+      assertThat(responses).hasSize(1);
+    }
+
+    @Test
+    void createRecurring_exactlyTwentyOccurrences_isAllowed() {
+      // 6/2 から 19 週後（20 件目）まで
+      CreateReservationRequest req =
+          request(start, end, RecurrenceType.WEEKLY, start.plusWeeks(19).toLocalDate());
+
+      List<ReservationResponse> responses = reservationService.createRecurring(req, requester);
+
+      assertThat(responses).hasSize(20);
+    }
+
+    @Test
+    void createRecurring_moreThanTwentyOccurrences_throwsValidationErrorBeforeAnyConflictCheck() {
+      // 20 週後（21 件目）まで → 上限超過
+      CreateReservationRequest req =
+          request(start, end, RecurrenceType.WEEKLY, start.plusWeeks(20).toLocalDate());
+
+      assertThatThrownBy(() -> reservationService.createRecurring(req, requester))
+          .isInstanceOfSatisfying(
+              BusinessException.class, e -> assertThat(e.getCode()).isEqualTo("VALIDATION_ERROR"));
+
+      // 生成の段階で打ち切るため、重複判定にも保存にも進まない
+      verify(reservationRepository, never()).findByResource_IdAndStatusIn(any(), anyCollection());
+      verify(reservationRepository, never()).save(any(Reservation.class));
+    }
+
+    @Test
+    void createRecurring_endBeforeStart_throwsBusinessException() {
+      CreateReservationRequest req =
+          request(end, start, RecurrenceType.WEEKLY, LocalDate.of(2025, 6, 23));
+
+      assertThatThrownBy(() -> reservationService.createRecurring(req, requester))
+          .isInstanceOf(BusinessException.class);
+    }
+
+    @Test
+    void createRecurring_resourceNotFound_throwsResourceNotFoundException() {
+      UUID unknownId = UUID.randomUUID();
+      when(resourceRepository.findByIdForUpdate(unknownId)).thenReturn(Optional.empty());
+      CreateReservationRequest req =
+          new CreateReservationRequest(
+              unknownId,
+              start,
+              end,
+              "定例会議",
+              null,
+              RecurrenceType.WEEKLY,
+              LocalDate.of(2025, 6, 23));
+
+      assertThatThrownBy(() -> reservationService.createRecurring(req, requester))
+          .isInstanceOf(ResourceNotFoundException.class);
+    }
+
+    @Test
+    void createRecurring_recurrenceTypeNone_throwsIllegalArgumentException() {
+      CreateReservationRequest req =
+          request(start, end, RecurrenceType.NONE, LocalDate.of(2025, 6, 23));
+
+      assertThatThrownBy(() -> reservationService.createRecurring(req, requester))
+          .isInstanceOf(IllegalArgumentException.class);
+    }
+
+    @Test
+    void createRecurring_approverNotAvailable_propagatesExceptionForRollback() throws Exception {
+      setField(resource, "requiresApproval", true);
+      doThrow(new BusinessException("APPROVER_NOT_AVAILABLE", "承認者が存在しません。"))
+          .when(approvalService)
+          .createInitialStep(any(Reservation.class));
+      CreateReservationRequest req =
+          request(start, end, RecurrenceType.WEEKLY, LocalDate.of(2025, 6, 16));
+
+      // 例外が伝わることで、@Transactional により、保存済みの分も含めて全件ロールバックされる
+      assertThatThrownBy(() -> reservationService.createRecurring(req, requester))
+          .isInstanceOfSatisfying(
+              BusinessException.class,
+              e -> assertThat(e.getCode()).isEqualTo("APPROVER_NOT_AVAILABLE"));
     }
   }
 

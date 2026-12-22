@@ -1,6 +1,7 @@
 package com.example.bookflow.presentation;
 
 import com.example.bookflow.application.ReservationService;
+import com.example.bookflow.domain.RecurrenceType;
 import com.example.bookflow.domain.ReservationStatus;
 import com.example.bookflow.domain.User;
 import com.example.bookflow.infrastructure.security.CurrentUser;
@@ -64,12 +65,20 @@ public class ReservationController {
    * 予約を申請する（201 Created）。
    *
    * <p>{@code requires_approval=false} → 即 {@code APPROVED}、{@code true} → {@code PENDING}。
+   *
+   * <p>{@code recurrenceType} が未指定または {@code NONE} のときは、従来どおり、単一の {@link ReservationResponse}
+   * を返す。{@code WEEKLY} / {@code MONTHLY} のときは、複数の予約を一括で作り、{@link ReservationResponse}
+   * の配列（開始日時の昇順）を返す。戻り値の型が {@code Object} なのは、この 2 つの形を返し分けるため。
    */
   @PostMapping
   @ResponseStatus(HttpStatus.CREATED)
-  public ReservationResponse create(
+  public Object create(
       @Valid @RequestBody CreateReservationRequest req, @CurrentUser User currentUser) {
-    return reservationService.create(req, currentUser);
+    RecurrenceType type = req.recurrenceType();
+    if (type == null || type == RecurrenceType.NONE) {
+      return reservationService.create(req, currentUser);
+    }
+    return reservationService.createRecurring(req, currentUser);
   }
 
   /** 予約詳細を返す。MEMBER は本人の予約のみ。 */

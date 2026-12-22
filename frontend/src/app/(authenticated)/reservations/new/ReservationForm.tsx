@@ -5,10 +5,10 @@ import { useRouter } from "next/navigation";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
+import { toast } from "sonner";
 import { CreateReservationSchema } from "@/lib/schemas/reservation";
 import { createReservationAction } from "@/server/actions/reservations";
 import type { ResourceResponse } from "@/lib/types/api";
-import { ApiClientError } from "@/lib/api-client";
 import { Button } from "@/components/ui/button";
 import {
   Form,
@@ -27,13 +27,36 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
+import { RecurrenceFields } from "./RecurrenceFields";
 
-// cross-field バリデーション（終了日時 > 開始日時）はクライアント側で追加する
+/** 繰り返し（毎週・毎月）かどうか。 */
+function isRecurring(type: string | undefined): boolean {
+  return type === "WEEKLY" || type === "MONTHLY";
+}
+
+// cross-field バリデーション（終了日時 > 開始日時、繰り返しの終了日）はクライアント側で追加する
 // （'use server' ファイルでは .refine のクロージャを export できないため）
 const FormSchema = CreateReservationSchema.refine(
   (data) => !data.startAt || !data.endAt || data.endAt > data.startAt,
   { message: "終了日時は開始日時より後に設定してください", path: ["endAt"] },
-);
+)
+  // 繰り返し（毎週・毎月）のときは、終了日が必須
+  .refine((data) => !isRecurring(data.recurrenceType) || Boolean(data.recurrenceUntil), {
+    message: "繰り返しの終了日を入力してください",
+    path: ["recurrenceUntil"],
+  })
+  // 終了日は、開始日時の日付以降でなければならない（datetime-local は "YYYY-MM-DDTHH:mm"）
+  .refine(
+    (data) =>
+      !isRecurring(data.recurrenceType) ||
+      !data.recurrenceUntil ||
+      !data.startAt ||
+      data.recurrenceUntil >= data.startAt.slice(0, 10),
+    {
+      message: "繰り返しの終了日は、開始日以降の日付を指定してください",
+      path: ["recurrenceUntil"],
+    },
+  );
 
 type FormValues = z.infer<typeof FormSchema>;
 
@@ -46,7 +69,8 @@ export function ReservationForm({
 }) {
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
-  const [conflictError, setConflictError] = useState<string | null>(null);
+  // 重複（409）と、繰り返しの件数の上限超過・設定の不正（422）のエラーメッセージ
+  const [submitError, setSubmitError] = useState<string | null>(null);
 
   const form = useForm<FormValues>({
     resolver: zodResolver(FormSchema),
@@ -56,24 +80,30 @@ export function ReservationForm({
       endAt: "",
       purpose: "",
       attendeesCount: null,
+      recurrenceType: "NONE",
+      recurrenceUntil: "",
     },
   });
 
   const handleSubmit = (values: FormValues) => {
-    setConflictError(null);
+    setSubmitError(null);
     startTransition(async () => {
-      try {
-        await createReservationAction(values);
-        router.push("/reservations");
-      } catch (err) {
-        if (err instanceof ApiClientError && err.code === "RESERVATION_CONFLICT") {
-          setConflictError(
-            "指定した時間帯は既に予約が入っています。別の時間帯を選択してください。",
-          );
-        } else {
-          throw err;
-        }
+      const result = await createReservationAction(values);
+      if (!result.ok) {
+        // 想定内の業務エラーは、例外ではなく値で返ってくる（エラー画面にしない）。予約は 1 件も作られていない
+        setSubmitError(
+          result.code === "RESERVATION_CONFLICT"
+            ? "指定した時間帯は既に予約が入っています。別の時間帯を選択してください。"
+            : // 繰り返しの件数の上限（20 件）超過、終了日の不正など。サーバーのメッセージをそのまま表示する
+              result.message,
+        );
+        return;
       }
+      // 繰り返し予約は、複数件の配列が返る。作成した件数を、一覧画面で知らせる
+      if (Array.isArray(result.data)) {
+        toast.success(`${result.data.length} 件の予約を作成しました`);
+      }
+      router.push("/reservations");
     });
   };
 
@@ -137,6 +167,9 @@ export function ReservationForm({
           )}
         />
 
+        {/* 繰り返し（種類と終了日） */}
+        <RecurrenceFields />
+
         {/* 利用目的 */}
         <FormField
           control={form.control}
@@ -175,8 +208,12 @@ export function ReservationForm({
           )}
         />
 
-        {/* 重複エラー表示 */}
-        {conflictError && <p className="text-sm font-medium text-destructive">{conflictError}</p>}
+        {/* 申請エラー表示（重複、繰り返しの上限超過など） */}
+        {submitError && (
+          <p role="alert" className="text-sm font-medium text-destructive">
+            {submitError}
+          </p>
+        )}
 
         <div className="flex gap-3">
           <Button type="submit" disabled={isPending}>
