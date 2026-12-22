@@ -32,7 +32,7 @@ flowchart LR
 
 ### frontend（`frontend/`）
 - **Purpose**: UI と BFF
-- **Responsibilities**: `src/app`（ページ）、`src/server/actions`（BFF 層）、`src/lib`（型・api-client・認証）
+- **Responsibilities**: `src/app`（ページ）、`src/server/actions`（BFF 層）、`src/lib`（型・api-client・認証・入力スキーマ）
 - **Dependencies**: backend（`BACKEND_URL`）、Cognito
 - **Type**: Application
 
@@ -42,31 +42,37 @@ flowchart LR
 
 ## Data Flow
 
-リソース一覧の経路:
+予約申請（`POST /api/reservations`）の経路:
 
 ```mermaid
 sequenceDiagram
-    participant P as page.tsx
-    participant A as listResourcesAction
-    participant C as ResourceController
-    participant S as ResourceService
+    participant F as ReservationForm
+    participant A as createReservationAction
+    participant C as ReservationController
+    participant S as ReservationService
     participant R as ResourceRepository
-    P->>A: category from to page
-    A->>C: GET /api/resources Bearer JWT
-    C->>S: list category from to isAdmin pageable
-    S->>R: 派生クエリで取得
-    R-->>S: Resource
-    S-->>C: Page of ResourceResponse
-    C-->>A: JSON
-    A-->>P: ページ
+    participant V as ReservationRepository
+    participant P as ApprovalService
+    F->>A: resourceId startAt endAt purpose attendeesCount
+    A->>C: POST /api/reservations Bearer JWT
+    C->>S: create req requester
+    S->>R: findByIdForUpdate リソース行を悲観ロック
+    S->>S: endAt が startAt より後か検証
+    S->>V: findByResource_IdAndStatusIn PENDING と APPROVED を全件取得
+    S->>S: メモリ上で重複判定 重複なら 409
+    S->>V: save 予約 1 件
+    S->>P: createInitialStep requires_approval が true のとき
+    S-->>C: ReservationResponse 1 件
+    C-->>A: 201 Created JSON 1 件
+    A-->>F: 一覧画面へ遷移
 ```
 
-from と to がある場合、Service は全候補を取得し、予約と突き合わせて Java 側で占有分を除外し、`PageImpl` で手動ページングする。
+全体が、`ReservationService` のクラスレベルの `@Transactional` による 1 トランザクション。途中で例外が出れば、全体がロールバックされる。
 
 ## Integration Points
 
 - **External APIs**: なし（Cognito のみ。ローカルは cognito-local）
-- **Databases**: PostgreSQL（本番・開発）、H2（BE テスト）
+- **Databases**: PostgreSQL（本番・開発）、H2（BE テスト。Flyway は無効で、`ddl-auto: create-drop`）
 - **Third-party Services**: Cognito、localstack（devcontainer 上に存在）
 
 ## Infrastructure Components
