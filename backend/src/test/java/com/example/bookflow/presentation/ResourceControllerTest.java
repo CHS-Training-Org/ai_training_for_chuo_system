@@ -18,6 +18,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 
 /**
  * {@link ResourceController} 結合テスト（api-spec.md §リソース 準拠）。
@@ -195,6 +196,94 @@ class ResourceControllerTest extends BaseControllerTest {
                 .accept(MediaType.APPLICATION_JSON))
         .andExpect(status().isBadRequest())
         .andExpect(jsonPath("$.code").value("VALIDATION_ERROR"));
+  }
+
+  // ---------------------------------------------------------------------------
+  // GET /api/resources?keyword — キーワード検索
+  // ---------------------------------------------------------------------------
+
+  @Test
+  @WithMockMember
+  void list_keywordMatchingNameWithNullDescription_returnsResource() throws Exception {
+    // seed のリソースは description が NULL
+    expectActiveResource(get("/api/resources").param("keyword", "会議"), true);
+  }
+
+  @Test
+  @WithMockMember
+  void list_keywordMatchingDescriptionIgnoringCase_returnsResource() throws Exception {
+    setActiveResourceDescription("Projector 完備");
+
+    expectActiveResource(get("/api/resources").param("keyword", "pROJECTOR"), true);
+  }
+
+  @Test
+  @WithMockMember
+  void list_keywordNotMatching_returnsNoResource() throws Exception {
+    expectActiveResource(get("/api/resources").param("keyword", "存在しない語"), false);
+  }
+
+  @Test
+  @WithMockMember
+  void list_keywordWithWildcardCharacters_matchesLiterally() throws Exception {
+    // ワイルドカード扱いなら一致してしまう
+    expectActiveResource(get("/api/resources").param("keyword", "%"), false);
+    expectActiveResource(get("/api/resources").param("keyword", "_"), false);
+
+    setActiveResourceDescription("稼働率100%_!");
+
+    expectActiveResource(get("/api/resources").param("keyword", "100%_!"), true);
+  }
+
+  @Test
+  @WithMockMember
+  void list_keywordWithCategory_appliesBothConditions() throws Exception {
+    expectActiveResource(
+        get("/api/resources").param("keyword", "会議").param("category", "ROOM"), true);
+    expectActiveResource(
+        get("/api/resources").param("keyword", "会議").param("category", "VEHICLE"), false);
+  }
+
+  @Test
+  @WithMockMember
+  void list_keywordWithTimeRange_appliesBothConditions() throws Exception {
+    // 予約（10:00〜12:00）と重複しない範囲
+    expectActiveResource(
+        get("/api/resources")
+            .param("keyword", "会議")
+            .param("from", "2025-06-02T13:00:00")
+            .param("to", "2025-06-02T14:00:00"),
+        true);
+    // 予約と重複する範囲
+    expectActiveResource(
+        get("/api/resources")
+            .param("keyword", "会議")
+            .param("from", "2025-06-02T09:00:00")
+            .param("to", "2025-06-02T11:00:00"),
+        false);
+  }
+
+  @Test
+  @WithMockMember
+  void list_memberKeywordMatchingInactiveResource_excludesIt() throws Exception {
+    mockMvc
+        .perform(get("/api/resources").param("keyword", "旧備品"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.content").isEmpty());
+  }
+
+  private void setActiveResourceDescription(String description) {
+    jdbcTemplate.update(
+        "UPDATE resources SET description = ? WHERE id = ?", description, ACTIVE_RESOURCE_ID);
+  }
+
+  private void expectActiveResource(MockHttpServletRequestBuilder request, boolean included)
+      throws Exception {
+    var path = jsonPath("$.content[?(@.id == '" + ACTIVE_RESOURCE_ID + "')]");
+    mockMvc
+        .perform(request.accept(MediaType.APPLICATION_JSON))
+        .andExpect(status().isOk())
+        .andExpect(included ? path.exists() : path.doesNotExist());
   }
 
   // ---------------------------------------------------------------------------

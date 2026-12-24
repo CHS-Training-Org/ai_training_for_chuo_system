@@ -17,10 +17,20 @@ timestamp: 2026-08-29
 
 ## Project Information
 
-- **Project Type**: [Greenfield/Brownfield]
-- **Start Date**: [ISO 8601 timestamp]
-- **Current Stage**: [INCEPTION - Workspace Detection]
+- **Project Type**: Brownfield
+- **Start Date**: 2026-12-24T12:14:43+00:00
+- **Current Stage**: OPERATIONS - Complete
 - **Workspace Root**: /workspace
+- **Target Branch**: feature/CHS-FURUNE-TOMOHIKO/23-resource-list-filter-aidlc
+- **Target Enhancement Sheet**: docs-next/docs/spec/enhancements/beginner/resource-list-filter.md
+
+## Workspace State
+
+- **Existing Code**: Yes
+- **Programming Languages**: Java, TypeScript
+- **Build System**: Gradle, pnpm
+- **Project Structure**: Monorepo（frontend + backend）
+- **Reverse Engineering Needed**: Yes
 
 ## Code Location Rules
 
@@ -32,38 +42,38 @@ timestamp: 2026-08-29
 
 | Extension | Enabled | Decided At |
 |---|---|---|
-| Security Baseline | — | — |
-| Resiliency Baseline | — | — |
-| Property-Based Testing | — | — |
+| Security Baseline | No | Requirements Analysis |
+| Resiliency Baseline | No | Requirements Analysis |
+| Property-Based Testing | No | Requirements Analysis |
 
 ## Stage Progress
 
 ### INCEPTION PHASE
 
-- [ ] Workspace Detection
-- [ ] Reverse Engineering（Brownfield の場合）
-- [ ] Requirements Analysis
-- [ ] User Stories（条件付き）
-- [ ] Workflow Planning
-- [ ] Application Design（条件付き）
-- [ ] Units Generation（条件付き）
+- [x] Workspace Detection
+- [x] Reverse Engineering（Brownfield の場合）
+- [x] Requirements Analysis
+- [ ] User Stories（条件付き） - SKIP（学習者の指示）
+- [x] Workflow Planning
+- [ ] Application Design（条件付き） - SKIP
+- [ ] Units Generation（条件付き） - SKIP
 
 ### CONSTRUCTION PHASE
 
-- [ ] Functional Design（条件付き、ユニット別）
-- [ ] NFR Requirements（条件付き、ユニット別）
-- [ ] NFR Design（条件付き、ユニット別）
-- [ ] Infrastructure Design（条件付き、ユニット別）
-- [ ] Code Generation（必須、ユニット別）
-- [ ] Build and Test（必須）
+- [ ] Functional Design（条件付き、ユニット別） - SKIP
+- [ ] NFR Requirements（条件付き、ユニット別） - SKIP
+- [ ] NFR Design（条件付き、ユニット別） - SKIP
+- [ ] Infrastructure Design（条件付き、ユニット別） - SKIP
+- [x] Code Generation（必須、ユニット別）
+- [x] Build and Test（必須）
 
 ### OPERATIONS PHASE
 
-- [ ] Operations（プレースホルダー）
+- [x] Operations（プレースホルダー。PR の CI が相当）
 
 ## Current Status
 
-- **Lifecycle Phase**: [INCEPTION/CONSTRUCTION/OPERATIONS]
-- **Current Stage**: [Stage Name]
-- **Next Stage**: [Next stage to execute]
-- **Status**: [In Progress/Complete/Waiting for Approval]
+- **Lifecycle Phase**: OPERATIONS
+- **Current Stage**: Operations（プレースホルダー）
+- **Next Stage**: なし
+- **Status**: Complete
