@@ -14,6 +14,7 @@ import com.example.bookflow.presentation.dto.UpdateResourceRequest;
 import java.time.LocalDateTime;
 import java.util.Collection;
 import java.util.List;
+import java.util.Locale;
 import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
@@ -63,6 +64,7 @@ public class ResourceService {
    * PENDING} / {@code APPROVED} の予約が存在するリソースを除外する（Java 側で重複判定）。
    *
    * @param category カテゴリフィルタ（null の場合は全カテゴリ）
+   * @param keyword 名称・説明の部分一致キーワード（null または空白のみの場合はフィルタしない）
    * @param from 空き確認の開始日時（null の場合はフィルタしない）
    * @param to 空き確認の終了日時（null の場合はフィルタしない）
    * @param isAdmin ADMIN ロールであれば inactive を含む
@@ -72,21 +74,25 @@ public class ResourceService {
   @Transactional(readOnly = true)
   public Page<ResourceResponse> list(
       ResourceCategory category,
+      String keyword,
       LocalDateTime from,
       LocalDateTime to,
       boolean isAdmin,
       Pageable pageable) {
+    String pattern = toLikePattern(keyword);
     if (from != null && to != null) {
-      return listWithAvailabilityFilter(category, from, to, isAdmin, pageable);
+      return listWithAvailabilityFilter(category, pattern, from, to, isAdmin, pageable);
     }
-    return listPaginated(category, isAdmin, pageable);
+    return listPaginated(category, pattern, isAdmin, pageable);
   }
 
   /** from/to 指定なし：通常ページネーション。 */
   private Page<ResourceResponse> listPaginated(
-      ResourceCategory category, boolean isAdmin, Pageable pageable) {
+      ResourceCategory category, String pattern, boolean isAdmin, Pageable pageable) {
     Page<Resource> page;
-    if (isAdmin) {
+    if (pattern != null) {
+      page = resourceRepository.searchByKeyword(pattern, category, !isAdmin, pageable);
+    } else if (isAdmin) {
       page =
           category != null
               ? resourceRepository.findByCategory(category, pageable)
@@ -107,12 +113,13 @@ public class ResourceService {
    */
   private Page<ResourceResponse> listWithAvailabilityFilter(
       ResourceCategory category,
+      String pattern,
       LocalDateTime from,
       LocalDateTime to,
       boolean isAdmin,
       Pageable pageable) {
     // 1. 候補リソースを全取得（ページネーション前）
-    List<Resource> candidates = fetchAllCandidates(category, isAdmin);
+    List<Resource> candidates = fetchAllCandidates(category, pattern, isAdmin);
 
     // 2. 候補のうち占有済み予約があるリソース ID を特定（1 クエリ）
     List<UUID> candidateIds = candidates.stream().map(Resource::getId).toList();
@@ -138,7 +145,11 @@ public class ResourceService {
     return new PageImpl<>(content, pageable, total);
   }
 
-  private List<Resource> fetchAllCandidates(ResourceCategory category, boolean isAdmin) {
+  private List<Resource> fetchAllCandidates(
+      ResourceCategory category, String pattern, boolean isAdmin) {
+    if (pattern != null) {
+      return resourceRepository.searchByKeyword(pattern, category, !isAdmin);
+    }
     if (isAdmin) {
       return category != null
           ? resourceRepository.findByCategory(category)
@@ -248,6 +259,25 @@ public class ResourceService {
   // ---------------------------------------------------------------------------
   // 内部ユーティリティ
   // ---------------------------------------------------------------------------
+
+  /**
+   * キーワードを LIKE パターンに変換する。前後の空白を除き、小文字化し、{@code %} と {@code _} をただの文字として扱う。
+   *
+   * @return パターン。キーワードが null または空白のみの場合は null
+   */
+  private static String toLikePattern(String keyword) {
+    if (keyword == null || keyword.isBlank()) {
+      return null;
+    }
+    String escaped =
+        keyword
+            .strip()
+            .toLowerCase(Locale.ROOT)
+            .replace("!", "!!")
+            .replace("%", "!%")
+            .replace("_", "!_");
+    return "%" + escaped + "%";
+  }
 
   private Resource findOrThrow(UUID id) {
     return resourceRepository

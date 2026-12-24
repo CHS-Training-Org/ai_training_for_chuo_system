@@ -56,4 +56,38 @@ public interface ResourceRepository extends JpaRepository<Resource, UUID> {
 
   /** リソースをカテゴリで絞り込んで全件返す（inactive 含む・from/to フィルタ用）。 */
   List<Resource> findByCategory(ResourceCategory category);
+
+  // ---- キーワード検索 ----
+
+  /** {@code searchByKeyword} の共通条件。LIKE のエスケープ文字は {@code !}。 */
+  String KEYWORD_SEARCH_QUERY =
+      """
+      SELECT r FROM Resource r
+      WHERE (:category IS NULL OR r.category = :category)
+        AND (:activeOnly = FALSE OR r.isActive = TRUE)
+        AND (LOWER(r.name) LIKE :pattern ESCAPE '!'
+          OR LOWER(r.description) LIKE :pattern ESCAPE '!')
+      """;
+
+  /**
+   * 名称または説明がパターンに一致するリソースをページネーションで返す。
+   *
+   * @param pattern 小文字化・エスケープ済みの LIKE パターン
+   * @param category カテゴリ（null の場合は全カテゴリ）
+   * @param activeOnly true の場合は有効リソースのみ
+   * @param pageable ページネーション
+   */
+  @Query(KEYWORD_SEARCH_QUERY)
+  Page<Resource> searchByKeyword(
+      @Param("pattern") String pattern,
+      @Param("category") ResourceCategory category,
+      @Param("activeOnly") boolean activeOnly,
+      Pageable pageable);
+
+  /** {@code searchByKeyword} の全件版（from/to フィルタ用）。 */
+  @Query(KEYWORD_SEARCH_QUERY)
+  List<Resource> searchByKeyword(
+      @Param("pattern") String pattern,
+      @Param("category") ResourceCategory category,
+      @Param("activeOnly") boolean activeOnly);
 }
