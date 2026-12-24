@@ -37,6 +37,10 @@ class ResourceControllerTest extends BaseControllerTest {
       UUID.fromString("10000000-0000-0000-0000-000000000010");
   private static final UUID INACTIVE_RESOURCE_ID =
       UUID.fromString("10000000-0000-0000-0000-000000000011");
+  private static final UUID OTHER_RESOURCE_ID =
+      UUID.fromString("10000000-0000-0000-0000-000000000012");
+  private static final UUID PERCENT_RESOURCE_ID =
+      UUID.fromString("10000000-0000-0000-0000-000000000013");
   private static final UUID RESERVATION_ID =
       UUID.fromString("10000000-0000-0000-0000-000000000020");
 
@@ -92,6 +96,27 @@ class ResourceControllerTest extends BaseControllerTest {
         false,
         LocalDateTime.of(2025, 4, 1, 9, 0));
 
+    // キーワード検索用：説明文のみにキーワードを持つ備品、"%" を名称に含む備品
+    jdbcTemplate.update(
+        "INSERT INTO resources (id, name, category, requires_approval, is_active, created_at,"
+            + " description) VALUES (?, ?, ?, ?, ?, ?, ?)",
+        OTHER_RESOURCE_ID,
+        "ワイヤレスマイク",
+        "EQUIPMENT",
+        false,
+        true,
+        LocalDateTime.of(2025, 4, 1, 9, 0),
+        "Projector 完備の会議向け");
+    jdbcTemplate.update(
+        "INSERT INTO resources (id, name, category, requires_approval, is_active, created_at)"
+            + " VALUES (?, ?, ?, ?, ?, ?)",
+        PERCENT_RESOURCE_ID,
+        "割引50%貸出機",
+        "EQUIPMENT",
+        false,
+        true,
+        LocalDateTime.of(2025, 4, 1, 9, 0));
+
     // Reservation（APPROVED・2025-06-02 10:00〜12:00）
     jdbcTemplate.update(
         "INSERT INTO reservations"
@@ -113,6 +138,8 @@ class ResourceControllerTest extends BaseControllerTest {
     jdbcTemplate.update("DELETE FROM reservations WHERE id = ?", RESERVATION_ID);
     jdbcTemplate.update("DELETE FROM resources WHERE id = ?", ACTIVE_RESOURCE_ID);
     jdbcTemplate.update("DELETE FROM resources WHERE id = ?", INACTIVE_RESOURCE_ID);
+    jdbcTemplate.update("DELETE FROM resources WHERE id = ?", OTHER_RESOURCE_ID);
+    jdbcTemplate.update("DELETE FROM resources WHERE id = ?", PERCENT_RESOURCE_ID);
     jdbcTemplate.update("DELETE FROM users WHERE id = ?", USER_ID);
     jdbcTemplate.update("DELETE FROM users WHERE id = ?", ADMIN_USER_ID);
     jdbcTemplate.update("DELETE FROM departments WHERE id = ?", DEPT_ID);
@@ -169,6 +196,84 @@ class ResourceControllerTest extends BaseControllerTest {
                 .accept(MediaType.APPLICATION_JSON))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.content[?(@.id == '" + ACTIVE_RESOURCE_ID + "')]").exists());
+  }
+
+  @Test
+  @WithMockMember
+  void list_withKeywordMatchingName_returnsOnlyMatchingResource() throws Exception {
+    // 大文字小文字を区別しない（"会議室" は名称 "第1会議室" に部分一致）
+    mockMvc
+        .perform(get("/api/resources").param("keyword", "会議室").accept(MediaType.APPLICATION_JSON))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.content[?(@.id == '" + ACTIVE_RESOURCE_ID + "')]").exists())
+        .andExpect(jsonPath("$.content[?(@.id == '" + OTHER_RESOURCE_ID + "')]").doesNotExist());
+  }
+
+  @Test
+  @WithMockMember
+  void list_withKeywordMatchingDescriptionIgnoringCase_returnsResource() throws Exception {
+    // 説明文 "Projector 完備" に小文字 "projector" が部分一致する。名称には含まれない
+    mockMvc
+        .perform(
+            get("/api/resources")
+                .param("keyword", " projector ")
+                .accept(MediaType.APPLICATION_JSON))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.content[?(@.id == '" + OTHER_RESOURCE_ID + "')]").exists())
+        .andExpect(jsonPath("$.content[?(@.id == '" + ACTIVE_RESOURCE_ID + "')]").doesNotExist());
+  }
+
+  @Test
+  @WithMockMember
+  void list_withPercentKeyword_treatsWildcardAsLiteral() throws Exception {
+    // "%" がワイルドカードなら全件一致してしまう。リテラルとして扱うので "%" を含むリソースだけが返る
+    mockMvc
+        .perform(get("/api/resources").param("keyword", "%").accept(MediaType.APPLICATION_JSON))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.content[?(@.id == '" + PERCENT_RESOURCE_ID + "')]").exists())
+        .andExpect(jsonPath("$.content[?(@.id == '" + ACTIVE_RESOURCE_ID + "')]").doesNotExist());
+  }
+
+  @Test
+  @WithMockMember
+  void list_withKeywordAndCategory_combinesWithAnd() throws Exception {
+    // 説明文に "projector" を含むが ROOM ではなく EQUIPMENT のため、category=ROOM では除外される
+    mockMvc
+        .perform(
+            get("/api/resources")
+                .param("keyword", "projector")
+                .param("category", "ROOM")
+                .accept(MediaType.APPLICATION_JSON))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.content[?(@.id == '" + OTHER_RESOURCE_ID + "')]").doesNotExist());
+  }
+
+  @Test
+  @WithMockMember
+  void list_memberWithKeywordMatchingInactiveResource_excludesInactive() throws Exception {
+    mockMvc
+        .perform(get("/api/resources").param("keyword", "旧備品").accept(MediaType.APPLICATION_JSON))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.content[?(@.id == '" + INACTIVE_RESOURCE_ID + "')]").doesNotExist());
+  }
+
+  @Test
+  @WithMockAdmin
+  void list_adminWithKeywordMatchingInactiveResource_includesInactive() throws Exception {
+    mockMvc
+        .perform(get("/api/resources").param("keyword", "旧備品").accept(MediaType.APPLICATION_JSON))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.content[?(@.id == '" + INACTIVE_RESOURCE_ID + "')]").exists());
+  }
+
+  @Test
+  @WithMockMember
+  void list_withBlankKeyword_behavesAsUnspecified() throws Exception {
+    mockMvc
+        .perform(get("/api/resources").param("keyword", "   ").accept(MediaType.APPLICATION_JSON))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.content[?(@.id == '" + ACTIVE_RESOURCE_ID + "')]").exists())
+        .andExpect(jsonPath("$.content[?(@.id == '" + OTHER_RESOURCE_ID + "')]").exists());
   }
 
   @Test
