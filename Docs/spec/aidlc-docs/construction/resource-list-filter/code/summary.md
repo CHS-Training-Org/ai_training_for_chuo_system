@@ -16,3 +16,4 @@ ResourceServiceTest はモック設定と `list` の引数だけを変更した�
 
 ## 要件との対応
 RES-01〜07 を実装。RES-03 の画面操作は Build and Test で確認する。
+- PR レビュー（観点2）への対応で追加: `frontend/tests/unit/components/resources-page.test.tsx`（6 件）
