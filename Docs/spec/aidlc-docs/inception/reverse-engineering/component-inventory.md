@@ -5,18 +5,18 @@
 - frontend - Next.js（BFF + UI）
 
 ## Infrastructure Packages
-- .devcontainer - Docker Compose（PostgreSQL 等）
+- .devcontainer - Docker Compose（postgres / cognito-local / localstack / docs）
 
 ## Shared Packages
 - なし
 
 ## Test Packages
-- backend/src/test - JUnit 5 + H2 + Mockito
-- frontend/tests - Vitest + MSW / Playwright
+- backend/src/test - JUnit 5 + H2 + Mockito（`BaseControllerTest`、`@WithMockAdmin` 等）
+- frontend/tests - Vitest + MSW + Testing Library / Playwright
 
 ## Total Count
 - **Total Packages**: 4
 - **Application**: 2
 - **Infrastructure**: 1
 - **Shared**: 0
-- **Test**: 2（各アプリ内のテストディレクトリ）
+- **Test**: 2（各アプリ内）

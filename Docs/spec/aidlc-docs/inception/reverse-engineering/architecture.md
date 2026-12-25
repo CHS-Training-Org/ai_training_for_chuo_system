@@ -1,36 +1,33 @@
 # System Architecture
 
 ## System Overview
-Next.js（BFF + UI）が Spring Boot の REST API を Server Actions 経由で呼ぶ 2 層構成。BE は domain / application / presentation / infrastructure の 4 層。
+Next.js（BFF + UI）が Server Actions 経由で Spring Boot の REST API を呼ぶ。BE は domain / application / presentation / infrastructure の 4 層。認証は Cognito の JWT、BE は OAuth2 Resource Server で検証し、`custom:role` を `ROLE_*` に変換する。
 
 ## Architecture Diagram
 
 ```mermaid
 flowchart LR
-    Page["resources/page.tsx (Server Component)"] --> Action["listResourcesAction (Server Action)"]
-    Form["ResourceFilterForm (Client)"] -->|"router.push 検索条件をURLへ"| Page
-    Action -->|"GET /api/resources"| Ctrl["ResourceController"]
-    Ctrl --> Svc["ResourceService"]
-    Svc --> Repo["ResourceRepository (Spring Data JPA)"]
-    Svc --> RRepo["ReservationRepository"]
-    Repo --> DB[("PostgreSQL resources")]
+    Page["Server Component - page.tsx"] --> Action["Server Action - server/actions/*.ts"]
+    Action -->|"createApiClient + JWT"| Ctrl["Controller - PreAuthorize"]
+    Ctrl --> Svc["Service"]
+    Svc --> Repo["Repository - Spring Data JPA"]
+    Repo --> DB[("PostgreSQL")]
 ```
 
 ## Component Descriptions
-### ResourceController
-- **Purpose**: `GET /api/resources` の受付。`from`/`to` の同時指定検証、ロール判定（ADMIN か）。
-- **Dependencies**: ResourceService
-- **Type**: Application
-
-### ResourceService
-- **Purpose**: 一覧の業務ロジック。`from`/`to` 無し → `listPaginated`（リポジトリのページング）。有り → `listWithAvailabilityFilter`（全候補取得 → Java で重複判定 → 手動ページング）。
-- **Dependencies**: ResourceRepository, ReservationRepository
-
-### ResourceRepository
-- **Purpose**: 派生クエリ 6 本（`findByIsActiveTrue` / `findByCategoryAndIsActiveTrue` / `findByCategory` の Page 版と List 版）。ADMIN 用と非 ADMIN 用で系統が分かれている。
+### SecurityConfig
+- **Purpose**: `/api/**` は認証必須。`@EnableMethodSecurity` により、Controller の `@PreAuthorize("hasRole('ADMIN')")` で ADMIN 限定にする（例：`UserController.list`、`ResourceController` の更新系）
+- **Errors**: 権限不足は `RestAccessDeniedHandler` が `403`（`code: FORBIDDEN`）を返す
+### ReservationRepository
+- **Purpose**: 予約の取得。派生クエリ（`findByResource_IdInAndStatusIn` など）と、`@Query` の JPQL（`JOIN FETCH` 付きのページング）がある。**集計クエリ（GROUP BY）は無い**
+### AdminLayout（`frontend/src/app/(authenticated)/admin/layout.tsx`）
+- **Purpose**: `/admin/*` の ADMIN ガード。ADMIN 以外は 403 画面を表示する（サインインへのリダイレクトではない）
+### nav-items.ts
+- **Purpose**: ロール別のサイドナビ（ADMIN のみ：リソース管理・ユーザー管理）。純関数で単体テストあり
 
 ## Data Flow
-カテゴリ有無 × ADMIN 有無 × ページング有無の組み合わせごとに別メソッドが呼ばれる。キーワード追加でこの組み合わせがさらに増える点が設計上の論点（Application Design / Functional Design で扱う）。
+ADMIN 限定 API の既存例：`GET /api/users`（`@PreAuthorize`）→ FE は `listUsersAction` → 403 は `ApiClientError(code='FORBIDDEN')` としてスロー。
 
 ## Integration Points
-- **Databases**: PostgreSQL（本番）、H2（テスト）。
+- **Databases**: PostgreSQL 16（本番・ローカル）、H2（テスト、`MODE=PostgreSQL`、`ddl-auto: create-drop`）
+- **API ドキュメント**: Springdoc（`OpenApiConfig`、`/v3/api-docs`・`/swagger-ui.html`）。Controller を追加すれば自動で反映される

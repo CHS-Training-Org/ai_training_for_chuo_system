@@ -10,7 +10,7 @@ audience: 学習者・運営者
 references:
   - ./requirements.md
   - ./er-diagram.md
-last_updated: '2026-12-11T00:00:00+09:00'
+last_updated: '2026-12-21T00:00:00+09:00'
 ---
 
 # REST API 仕様書
@@ -188,6 +188,12 @@ Spring Data の `Page<T>` をそのまま JSON 化して返却する。
 | GET | `/api/approvals/pending` | 承認待ち一覧 | APPROVER / ADMIN |
 | POST | `/api/approvals/{stepId}/approve` | 承認（`stepId` = `approval_steps.id`） | APPROVER / ADMIN |
 | POST | `/api/approvals/{stepId}/reject` | 却下（`stepId` = `approval_steps.id`） | APPROVER / ADMIN |
+
+### 統計
+
+| メソッド | パス | 概要 | 権限 |
+|--------|------|------|------|
+| GET | `/api/statistics/resources` | リソース別の利用実績（承認済み予約の件数と合計時間） | ADMIN |
 
 ---
 
@@ -916,3 +922,77 @@ Authorization: Bearer <JWT>
 ### ダッシュボード情報取得シーケンス図
 
 ![ダッシュボード情報取得シーケンス図](/diagrams/spec/api-spec-dashboard.drawio)
+
+---
+
+## §統計
+
+### `GET /api/statistics/resources`（リソース別の利用実績、ADMIN） {#get-api-statistics-resources}
+
+#### リクエスト
+
+```http
+GET /api/statistics/resources?from=2026-12-01T00:00:00&to=2027-01-01T00:00:00
+Authorization: Bearer <JWT>
+```
+
+**権限**：ADMIN のみ。他ロールからのリクエストは `403 Forbidden`（`code: FORBIDDEN`）。
+
+#### クエリパラメータ
+
+| パラメータ | 型 | 必須 | 説明 |
+|------------|-----|------|------|
+| `from` | TIMESTAMP | ✅ | 集計期間の開始日時（この日時を含む） |
+| `to` | TIMESTAMP | ✅ | 集計期間の終了日時（この日時を含まない）。`from` より後であること |
+
+日時の形式は [§共通 日時フォーマット](#datetime-format) に従う。秒を省略した形（`2026-12-01T00:00`）も受け付ける。利用実績画面は入力欄の値をこの形のまま送る。
+
+#### 集計ルール
+
+- 対象は `status = 'APPROVED'` の予約のうち、集計期間 `[from, to)` と重なるもの（`start_at < :to AND end_at > :from`）。期間の終端と予約の始端が一致するような、隣接するだけの予約は重ならないものとして扱う（[重複予約チェック仕様](./requirements.md#reservation-overlap)と同じ半開区間）
+- `reservationCount` は重なる予約の件数。期間の外にはみ出す予約も 1 件と数える
+- `totalMinutes` は各予約の利用時間のうち、期間内に入る部分（`max(start_at, from)` から `min(end_at, to)` まで）の分数の合計
+- 全リソースを返す。無効なリソース（`is_active = false`）と、期間内に予約のないリソースも、件数 0、分数 0 で含める
+- 並び順は `totalMinutes` の降順、同じ場合は `resourceName` の昇順
+- ページネーションはしない（全件を配列で返す）
+
+#### レスポンス（200 OK）
+
+```json
+[
+  {
+    "resourceId": "550e8400-e29b-41d4-a716-446655440020",
+    "resourceName": "会議室A",
+    "category": "ROOM",
+    "isActive": true,
+    "reservationCount": 3,
+    "totalMinutes": 300
+  },
+  {
+    "resourceId": "550e8400-e29b-41d4-a716-446655440021",
+    "resourceName": "プロジェクター1",
+    "category": "EQUIPMENT",
+    "isActive": false,
+    "reservationCount": 0,
+    "totalMinutes": 0
+  }
+]
+```
+
+**ResourceUsageResponse 型定義**
+
+| フィールド | 型 | 説明 |
+|-----------|-----|------|
+| `resourceId` | UUID | リソース ID |
+| `resourceName` | string | リソース名 |
+| `category` | string | カテゴリ（`ROOM` / `VEHICLE` / `EQUIPMENT`） |
+| `isActive` | boolean | リソースが有効かどうか |
+| `reservationCount` | integer | 集計期間と重なる承認済み予約の件数 |
+| `totalMinutes` | integer | 集計期間内に切り詰めた利用時間の合計（分） |
+
+#### エラー
+
+| HTTP | `code` | 条件 |
+|------|--------|------|
+| 400 | `VALIDATION_ERROR` | `from` または `to` がない、日時として解釈できない、`from` が `to` 以降 |
+| 403 | `FORBIDDEN` | ADMIN 以外のロール |

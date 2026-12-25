@@ -1,9 +1,9 @@
 # Reverse Engineering Metadata
 
-**Analysis Date**: 2026-12-11T09:20:00Z
+**Analysis Date**: 2026-12-18T10:10:28Z
 **Analyzer**: AI-DLC
 **Workspace**: /workspace
-**Total Files Analyzed**: 約 12（本課題に関わる範囲に限定）
+**Total Files Analyzed**: 約 20（本課題に関わる範囲に限定）
 
 ## Artifacts Generated
 - [x] business-overview.md
