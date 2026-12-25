@@ -11,9 +11,11 @@ import com.example.bookflow.support.BaseControllerTest;
 import com.example.bookflow.support.WithMockAdmin;
 import com.example.bookflow.support.WithMockMember;
 import java.time.LocalDateTime;
+import java.util.List;
 import java.util.UUID;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.MediaType;
@@ -447,5 +449,366 @@ class ResourceControllerTest extends BaseControllerTest {
         .perform(get("/api/resources").accept(MediaType.APPLICATION_JSON))
         .andExpect(status().isUnauthorized())
         .andExpect(jsonPath("$.code").value("UNAUTHORIZED"));
+  }
+
+  // ---------------------------------------------------------------------------
+  // GET /api/resources?keyword — キーワード検索（H2 の実 DB で検索の意味を検証する）
+  // ---------------------------------------------------------------------------
+
+  /**
+   * キーワード検索の結合テスト。
+   *
+   * <p>{@code BaseControllerTest} は {@code @Transactional} ではなく、H2 のデータは他のテストにも残る。 例えば {@code
+   * create_adminWithValidRequest_returns201WithResourceResponse} は「新会議室」（説明「新しい会議室」）を削除しない。
+   * そこで、このクラスのデータは名称・説明に固有の語（{@code Zephyr}、{@code Quill}）を使い、既存の seed や残存データに一致しないようにする。
+   * 検索結果の件数は、自分が入れたリソースの範囲だけで比較する。 外側の {@code @BeforeEach} / {@code @AfterEach} は変更せず、 このクラスの
+   * {@code @AfterEach}（外側より先に実行される）で予約とリソースを消す。
+   */
+  @Nested
+  class KeywordSearch {
+
+    /** 全角スペース（U+3000）。ソース上で見分けがつくよう、リテラルではなく定数で扱う。 */
+    private static final String IDEOGRAPHIC_SPACE = Character.toString(0x3000);
+
+    // 名称一致（ROOM・有効）。予約で占有する
+    private static final UUID HALL_ID = UUID.fromString("10000000-0000-0000-0000-000000000101");
+    // 説明だけ一致（EQUIPMENT・有効）
+    private static final UUID LAMP_ID = UUID.fromString("10000000-0000-0000-0000-000000000102");
+    // 名称が大文字・説明が NULL（VEHICLE・有効）
+    private static final UUID SHUTTLE_ID = UUID.fromString("10000000-0000-0000-0000-000000000104");
+    // 無効（ROOM・inactive）
+    private static final UUID ARCHIVE_ID = UUID.fromString("10000000-0000-0000-0000-000000000105");
+    // ワイルドカードの検証用
+    private static final UUID PERCENT_ID = UUID.fromString("10000000-0000-0000-0000-000000000106");
+    private static final UUID PERCENT_DECOY_ID =
+        UUID.fromString("10000000-0000-0000-0000-000000000107");
+    private static final UUID UNDERSCORE_ID =
+        UUID.fromString("10000000-0000-0000-0000-000000000108");
+    private static final UUID UNDERSCORE_DECOY_ID =
+        UUID.fromString("10000000-0000-0000-0000-000000000109");
+    private static final UUID BACKSLASH_ID =
+        UUID.fromString("10000000-0000-0000-0000-000000000110");
+    private static final UUID BACKSLASH_DECOY_ID =
+        UUID.fromString("10000000-0000-0000-0000-000000000111");
+
+    private static final UUID HALL_RESERVATION_ID =
+        UUID.fromString("10000000-0000-0000-0000-000000000201");
+
+    private final List<UUID> resourceIds =
+        List.of(
+            HALL_ID,
+            LAMP_ID,
+            SHUTTLE_ID,
+            ARCHIVE_ID,
+            PERCENT_ID,
+            PERCENT_DECOY_ID,
+            UNDERSCORE_ID,
+            UNDERSCORE_DECOY_ID,
+            BACKSLASH_ID,
+            BACKSLASH_DECOY_ID);
+
+    @BeforeEach
+    void insertKeywordData() {
+      insertResource(HALL_ID, "Zephyr Hall", "ROOM", true, "Large hall for events");
+      insertResource(
+          LAMP_ID, "Boreal Projector", "EQUIPMENT", true, "Spare lamp for the ZEPHYR main hall");
+      insertResource(SHUTTLE_ID, "ZEPHYR Shuttle", "VEHICLE", true, null);
+      insertResource(ARCHIVE_ID, "Zephyr Archive", "ROOM", false, "retired");
+      insertResource(PERCENT_ID, "Quill 100% Room", "ROOM", true, null);
+      insertResource(PERCENT_DECOY_ID, "Quill 1000 Room", "ROOM", true, null);
+      insertResource(UNDERSCORE_ID, "Quill_A Room", "ROOM", true, null);
+      insertResource(UNDERSCORE_DECOY_ID, "QuillXA Room", "ROOM", true, null);
+      insertResource(BACKSLASH_ID, "Quill\\B Room", "ROOM", true, null);
+      insertResource(BACKSLASH_DECOY_ID, "QuillB Room", "ROOM", true, null);
+
+      // Zephyr Hall を APPROVED で占有する（2025-06-02 10:00〜12:00）
+      jdbcTemplate.update(
+          "INSERT INTO reservations"
+              + " (id, resource_id, requester_id, start_at, end_at, purpose, status, created_at, updated_at)"
+              + " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+          HALL_RESERVATION_ID,
+          HALL_ID,
+          USER_ID,
+          RESERVATION_START,
+          RESERVATION_END,
+          "キーワード検索テスト用予約",
+          "APPROVED",
+          LocalDateTime.of(2025, 4, 1, 9, 0),
+          LocalDateTime.of(2025, 4, 1, 9, 0));
+    }
+
+    @AfterEach
+    void deleteKeywordData() {
+      // 予約が resources を参照しているため、先に予約を消す
+      jdbcTemplate.update("DELETE FROM reservations WHERE id = ?", HALL_RESERVATION_ID);
+      for (UUID id : resourceIds) {
+        jdbcTemplate.update("DELETE FROM resources WHERE id = ?", id);
+      }
+    }
+
+    private void insertResource(
+        UUID id, String name, String category, boolean isActive, String description) {
+      jdbcTemplate.update(
+          "INSERT INTO resources"
+              + " (id, name, category, requires_approval, is_active, description, created_at)"
+              + " VALUES (?, ?, ?, ?, ?, ?, ?)",
+          id,
+          name,
+          category,
+          false,
+          isActive,
+          description,
+          LocalDateTime.of(2025, 4, 1, 9, 0));
+    }
+
+    /** 一覧の {@code content} から、指定 ID のリソースを探す JSONPath。 */
+    private static String item(UUID id) {
+      return "$.content[?(@.id == '" + id + "')]";
+    }
+
+    // ---- 名称・説明への部分一致（FR-01、BR-02、BR-05）----
+
+    @Test
+    @WithMockMember
+    void list_keywordMatchesName_returnsOnlyMatchingResource() throws Exception {
+      // 空白を含む入力は、全体を 1 つの文字列として部分一致する（語に分割しない）
+      mockMvc
+          .perform(get("/api/resources").param("keyword", "Zephyr Hall"))
+          .andExpect(status().isOk())
+          .andExpect(jsonPath(item(HALL_ID)).exists())
+          .andExpect(jsonPath(item(LAMP_ID)).doesNotExist())
+          .andExpect(jsonPath(item(SHUTTLE_ID)).doesNotExist());
+    }
+
+    @Test
+    @WithMockMember
+    void list_keywordMatchesDescriptionOnly_returnsResource() throws Exception {
+      // 名称は "Boreal Projector" で、説明にだけ一致する。入力は大文字（説明は混在）
+      mockMvc
+          .perform(get("/api/resources").param("keyword", "SPARE LAMP"))
+          .andExpect(status().isOk())
+          .andExpect(jsonPath(item(LAMP_ID)).exists())
+          .andExpect(jsonPath(item(HALL_ID)).doesNotExist());
+    }
+
+    @Test
+    @WithMockMember
+    void list_lowerCaseKeyword_matchesUpperCaseName() throws Exception {
+      mockMvc
+          .perform(get("/api/resources").param("keyword", "zephyr shuttle"))
+          .andExpect(status().isOk())
+          .andExpect(jsonPath(item(SHUTTLE_ID)).exists());
+    }
+
+    @Test
+    @WithMockMember
+    void list_keywordWithNullDescription_matchesByNameAndNotOtherwise() throws Exception {
+      // description が NULL のリソースは、name が一致すれば返る
+      mockMvc
+          .perform(get("/api/resources").param("keyword", "shuttle"))
+          .andExpect(status().isOk())
+          .andExpect(jsonPath(item(SHUTTLE_ID)).exists());
+      // name が一致しなければ返らない（NULL の説明で一致扱いにも、エラーにもならない）
+      mockMvc
+          .perform(get("/api/resources").param("keyword", "spare lamp"))
+          .andExpect(status().isOk())
+          .andExpect(jsonPath(item(SHUTTLE_ID)).doesNotExist());
+    }
+
+    @Test
+    @WithMockMember
+    void list_keywordWithNoMatch_returnsEmptyPage() throws Exception {
+      mockMvc
+          .perform(get("/api/resources").param("keyword", "no-such-resource-xyz"))
+          .andExpect(status().isOk())
+          .andExpect(jsonPath("$.content").isEmpty())
+          .andExpect(jsonPath("$.totalElements").value(0));
+    }
+
+    // ---- ワイルドカードのリテラル扱い（FR-07、BR-04）----
+
+    @Test
+    @WithMockMember
+    void list_keywordWithPercent_treatedAsLiteral() throws Exception {
+      // "%" がワイルドカードなら "Quill 1000 Room" にも一致してしまう
+      mockMvc
+          .perform(get("/api/resources").param("keyword", "quill 100%"))
+          .andExpect(status().isOk())
+          .andExpect(jsonPath(item(PERCENT_ID)).exists())
+          .andExpect(jsonPath(item(PERCENT_DECOY_ID)).doesNotExist());
+    }
+
+    @Test
+    @WithMockMember
+    void list_keywordWithUnderscore_treatedAsLiteral() throws Exception {
+      // "_" がワイルドカードなら "QuillXA Room" にも一致してしまう
+      mockMvc
+          .perform(get("/api/resources").param("keyword", "quill_a"))
+          .andExpect(status().isOk())
+          .andExpect(jsonPath(item(UNDERSCORE_ID)).exists())
+          .andExpect(jsonPath(item(UNDERSCORE_DECOY_ID)).doesNotExist());
+    }
+
+    @Test
+    @WithMockMember
+    void list_keywordWithBackslash_treatedAsLiteral() throws Exception {
+      // エスケープ文字自身もリテラル。エスケープされなければ "QuillB Room" に一致してしまう
+      mockMvc
+          .perform(get("/api/resources").param("keyword", "quill\\b"))
+          .andExpect(status().isOk())
+          .andExpect(jsonPath(item(BACKSLASH_ID)).exists())
+          .andExpect(jsonPath(item(BACKSLASH_DECOY_ID)).doesNotExist());
+    }
+
+    // ---- 空白の正規化（FR-05、BR-01）----
+
+    @Test
+    @WithMockMember
+    void list_keywordSurroundedByFullWidthSpaces_stillMatches() throws Exception {
+      mockMvc
+          .perform(
+              get("/api/resources")
+                  .param("keyword", IDEOGRAPHIC_SPACE + "zephyr hall" + IDEOGRAPHIC_SPACE))
+          .andExpect(status().isOk())
+          .andExpect(jsonPath(item(HALL_ID)).exists());
+    }
+
+    @Test
+    @WithMockMember
+    void list_fullWidthSpaceOnlyKeyword_treatedAsUnspecified() throws Exception {
+      // 全角スペースのみ → 未指定と同じ（全件）。残存データがあるため size を大きくし、自分のデータで確認する
+      mockMvc
+          .perform(get("/api/resources").param("keyword", IDEOGRAPHIC_SPACE).param("size", "100"))
+          .andExpect(status().isOk())
+          .andExpect(jsonPath(item(HALL_ID)).exists())
+          .andExpect(jsonPath(item(LAMP_ID)).exists())
+          .andExpect(jsonPath(item(SHUTTLE_ID)).exists())
+          .andExpect(jsonPath(item(PERCENT_DECOY_ID)).exists());
+    }
+
+    @Test
+    @WithMockMember
+    void list_halfWidthSpaceOnlyKeyword_treatedAsUnspecified() throws Exception {
+      mockMvc
+          .perform(get("/api/resources").param("keyword", "   ").param("size", "100"))
+          .andExpect(status().isOk())
+          .andExpect(jsonPath(item(HALL_ID)).exists())
+          .andExpect(jsonPath(item(SHUTTLE_ID)).exists());
+    }
+
+    @Test
+    @WithMockMember
+    void list_withoutKeyword_returnsAllIncludingNewData() throws Exception {
+      mockMvc
+          .perform(get("/api/resources").param("size", "100"))
+          .andExpect(status().isOk())
+          .andExpect(jsonPath(item(HALL_ID)).exists())
+          .andExpect(jsonPath(item(LAMP_ID)).exists())
+          .andExpect(jsonPath(item(SHUTTLE_ID)).exists())
+          .andExpect(jsonPath(item(ARCHIVE_ID)).doesNotExist());
+    }
+
+    // ---- 他のフィルタとの AND（FR-04、BR-06）----
+
+    @Test
+    @WithMockMember
+    void list_keywordWithCategory_andsConditions() throws Exception {
+      // "zephyr" は ROOM（Hall）、EQUIPMENT（説明）、VEHICLE（Shuttle）に一致する。ROOM に絞ると Hall だけ
+      mockMvc
+          .perform(get("/api/resources").param("keyword", "zephyr").param("category", "ROOM"))
+          .andExpect(status().isOk())
+          .andExpect(jsonPath(item(HALL_ID)).exists())
+          .andExpect(jsonPath(item(LAMP_ID)).doesNotExist())
+          .andExpect(jsonPath(item(SHUTTLE_ID)).doesNotExist())
+          .andExpect(jsonPath("$.totalElements").value(1));
+    }
+
+    @Test
+    @WithMockMember
+    void list_keywordWithTimeRange_excludesOccupiedMatches() throws Exception {
+      // 10:00〜12:00 に占有されている Hall は、キーワードに一致しても除外される
+      mockMvc
+          .perform(
+              get("/api/resources")
+                  .param("keyword", "zephyr")
+                  .param("from", "2025-06-02T09:00:00")
+                  .param("to", "2025-06-02T11:00:00"))
+          .andExpect(status().isOk())
+          .andExpect(jsonPath(item(HALL_ID)).doesNotExist())
+          .andExpect(jsonPath(item(LAMP_ID)).exists())
+          .andExpect(jsonPath(item(SHUTTLE_ID)).exists())
+          .andExpect(jsonPath("$.totalElements").value(2));
+    }
+
+    @Test
+    @WithMockMember
+    void list_keywordWithAdjacentTimeRange_includesResource() throws Exception {
+      // 隣接（to == 予約開始）は占有とみなさないので、Hall も返る
+      mockMvc
+          .perform(
+              get("/api/resources")
+                  .param("keyword", "zephyr")
+                  .param("from", "2025-06-02T08:00:00")
+                  .param("to", "2025-06-02T10:00:00"))
+          .andExpect(status().isOk())
+          .andExpect(jsonPath(item(HALL_ID)).exists())
+          .andExpect(jsonPath("$.totalElements").value(3));
+    }
+
+    @Test
+    @WithMockMember
+    void list_keywordWithFromOnly_returns400() throws Exception {
+      // keyword があっても、from だけの指定は 400（既存の検査は変わらない）
+      mockMvc
+          .perform(
+              get("/api/resources").param("keyword", "zephyr").param("from", "2025-06-02T08:00:00"))
+          .andExpect(status().isBadRequest())
+          .andExpect(jsonPath("$.code").value("VALIDATION_ERROR"));
+    }
+
+    // ---- ロール別の可視範囲（FR-04）----
+
+    @Test
+    @WithMockMember
+    void list_keywordAsMember_excludesInactiveResource() throws Exception {
+      mockMvc
+          .perform(get("/api/resources").param("keyword", "zephyr archive"))
+          .andExpect(status().isOk())
+          .andExpect(jsonPath(item(ARCHIVE_ID)).doesNotExist())
+          .andExpect(jsonPath("$.totalElements").value(0));
+    }
+
+    @Test
+    @WithMockAdmin
+    void list_keywordAsAdmin_includesInactiveResource() throws Exception {
+      mockMvc
+          .perform(get("/api/resources").param("keyword", "zephyr archive"))
+          .andExpect(status().isOk())
+          .andExpect(jsonPath(item(ARCHIVE_ID)).exists())
+          .andExpect(jsonPath("$.totalElements").value(1));
+    }
+
+    // ---- 件数とページネーション（FR-04）----
+
+    @Test
+    @WithMockMember
+    void list_keywordTotalElements_isFilteredCountAcrossPages() throws Exception {
+      // "zephyr" に一致する有効なリソースは Hall、Lamp（説明）、Shuttle の 3 件（Archive は無効）
+      mockMvc
+          .perform(get("/api/resources").param("keyword", "zephyr").param("size", "2"))
+          .andExpect(status().isOk())
+          .andExpect(jsonPath("$.totalElements").value(3))
+          .andExpect(jsonPath("$.totalPages").value(2))
+          .andExpect(jsonPath("$.content.length()").value(2));
+      mockMvc
+          .perform(
+              get("/api/resources")
+                  .param("keyword", "zephyr")
+                  .param("size", "2")
+                  .param("page", "1"))
+          .andExpect(status().isOk())
+          .andExpect(jsonPath("$.totalElements").value(3))
+          .andExpect(jsonPath("$.content.length()").value(1));
+    }
   }
 }

@@ -2,9 +2,12 @@ package com.example.bookflow.application;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyCollection;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.lenient;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import com.example.bookflow.application.exception.ResourceNotFoundException;
@@ -32,6 +35,7 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.domain.Specification;
 
 /**
  * {@link ResourceService} 単体テスト（ADR-018 準拠・Mockito）。
@@ -41,6 +45,9 @@ import org.springframework.data.domain.Pageable;
  */
 @ExtendWith(MockitoExtension.class)
 class ResourceServiceTest {
+
+  /** 全角スペース（U+3000）。ソース上で見分けがつくよう、リテラルではなく定数で扱う。 */
+  private static final String IDEOGRAPHIC_SPACE = Character.toString(0x3000);
 
   @Mock private ResourceRepository resourceRepository;
   @Mock private ReservationRepository reservationRepository;
@@ -89,6 +96,11 @@ class ResourceServiceTest {
     } catch (Exception e) {
       throw new RuntimeException(e);
     }
+  }
+
+  /** 型付きの {@code any()}。{@code any(Specification.class)} の unchecked 警告を避ける。 */
+  private static Specification<Resource> anySpec() {
+    return any();
   }
 
   private static void setField(Object obj, String name, Object value) throws Exception {
@@ -201,7 +213,7 @@ class ResourceServiceTest {
       when(resourceRepository.findByIsActiveTrue(pageable))
           .thenReturn(new PageImpl<>(java.util.List.of(activeResource)));
 
-      Page<ResourceResponse> result = resourceService.list(null, null, null, false, pageable);
+      Page<ResourceResponse> result = resourceService.list(null, null, null, null, false, pageable);
 
       assertThat(result.getContent()).hasSize(1);
       assertThat(result.getContent().get(0).id()).isEqualTo(ACTIVE_ID);
@@ -212,7 +224,7 @@ class ResourceServiceTest {
       when(resourceRepository.findAll(pageable))
           .thenReturn(new PageImpl<>(java.util.List.of(activeResource, inactiveResource)));
 
-      Page<ResourceResponse> result = resourceService.list(null, null, null, true, pageable);
+      Page<ResourceResponse> result = resourceService.list(null, null, null, null, true, pageable);
 
       assertThat(result.getContent()).hasSize(2);
     }
@@ -235,7 +247,7 @@ class ResourceServiceTest {
       when(reservationRepository.findByResource_IdInAndStatusIn(anyCollection(), anyCollection()))
           .thenReturn(java.util.List.of(occupying));
 
-      Page<ResourceResponse> result = resourceService.list(null, from, to, false, pageable);
+      Page<ResourceResponse> result = resourceService.list(null, null, from, to, false, pageable);
 
       assertThat(result.getContent()).isEmpty();
     }
@@ -254,9 +266,187 @@ class ResourceServiceTest {
       when(reservationRepository.findByResource_IdInAndStatusIn(anyCollection(), anyCollection()))
           .thenReturn(java.util.List.of(adjacent));
 
-      Page<ResourceResponse> result = resourceService.list(null, from, to, false, pageable);
+      Page<ResourceResponse> result = resourceService.list(null, null, from, to, false, pageable);
 
       assertThat(result.getContent()).hasSize(1);
+    }
+  }
+
+  // ---------------------------------------------------------------------------
+  // normalizeKeyword — キーワードの正規化（BR-01）
+  // ---------------------------------------------------------------------------
+
+  @Nested
+  class NormalizeKeyword {
+
+    @Test
+    void normalizeKeyword_null_returnsNull() {
+      assertThat(ResourceService.normalizeKeyword(null)).isNull();
+    }
+
+    @Test
+    void normalizeKeyword_empty_returnsNull() {
+      assertThat(ResourceService.normalizeKeyword("")).isNull();
+    }
+
+    @Test
+    void normalizeKeyword_halfWidthSpacesOnly_returnsNull() {
+      assertThat(ResourceService.normalizeKeyword("   ")).isNull();
+    }
+
+    @Test
+    void normalizeKeyword_fullWidthSpacesOnly_returnsNull() {
+      assertThat(ResourceService.normalizeKeyword(IDEOGRAPHIC_SPACE + IDEOGRAPHIC_SPACE)).isNull();
+    }
+
+    @Test
+    void normalizeKeyword_mixedHalfAndFullWidthSpacesOnly_returnsNull() {
+      assertThat(
+              ResourceService.normalizeKeyword(" " + IDEOGRAPHIC_SPACE + " \t" + IDEOGRAPHIC_SPACE))
+          .isNull();
+    }
+
+    @Test
+    void normalizeKeyword_surroundedByHalfWidthSpaces_returnsStripped() {
+      assertThat(ResourceService.normalizeKeyword(" 会議室 ")).isEqualTo("会議室");
+    }
+
+    @Test
+    void normalizeKeyword_surroundedByFullWidthSpaces_returnsStripped() {
+      assertThat(ResourceService.normalizeKeyword(IDEOGRAPHIC_SPACE + "会議室" + IDEOGRAPHIC_SPACE))
+          .isEqualTo("会議室");
+    }
+
+    @Test
+    void normalizeKeyword_innerSpaces_keepsInnerSpaces() {
+      assertThat(ResourceService.normalizeKeyword("会議室 プロジェクター")).isEqualTo("会議室 プロジェクター");
+      String withFullWidthSpace = "会議室" + IDEOGRAPHIC_SPACE + "プロジェクター";
+      assertThat(ResourceService.normalizeKeyword(withFullWidthSpace))
+          .isEqualTo(withFullWidthSpace);
+    }
+
+    @Test
+    void normalizeKeyword_containsPercent_returnsAsIs() {
+      // エスケープは正規化では行わない（ResourceSpecifications の責務）
+      assertThat(ResourceService.normalizeKeyword("100%")).isEqualTo("100%");
+    }
+  }
+
+  // ---------------------------------------------------------------------------
+  // list — keyword の有無による経路の分岐（検索の意味は ResourceControllerTest で検証）
+  // ---------------------------------------------------------------------------
+
+  @Nested
+  class ListWithKeyword {
+
+    private final Pageable pageable = PageRequest.of(0, 20);
+    private final LocalDateTime from = LocalDateTime.of(2025, 6, 1, 10, 0);
+    private final LocalDateTime to = LocalDateTime.of(2025, 6, 1, 12, 0);
+
+    private Resource room;
+    private Resource equipment;
+
+    @BeforeEach
+    void setUp() {
+      room = makeResource(UUID.randomUUID(), "第1会議室", ResourceCategory.ROOM, true);
+      equipment = makeResource(UUID.randomUUID(), "プロジェクター", ResourceCategory.EQUIPMENT, true);
+    }
+
+    @Test
+    void list_withoutKeyword_usesDerivedQueryNotSpecification() {
+      when(resourceRepository.findByIsActiveTrue(pageable))
+          .thenReturn(new PageImpl<>(java.util.List.of(room)));
+
+      resourceService.list(null, null, null, null, false, pageable);
+
+      verify(resourceRepository).findByIsActiveTrue(pageable);
+      verify(resourceRepository, never()).findAll(anySpec(), any(Pageable.class));
+      verify(resourceRepository, never()).findAll(anySpec());
+    }
+
+    @Test
+    void list_halfWidthBlankKeyword_treatedAsUnspecified() {
+      when(resourceRepository.findByIsActiveTrue(pageable))
+          .thenReturn(new PageImpl<>(java.util.List.of(room)));
+
+      resourceService.list(null, "   ", null, null, false, pageable);
+
+      verify(resourceRepository).findByIsActiveTrue(pageable);
+      verify(resourceRepository, never()).findAll(anySpec(), any(Pageable.class));
+    }
+
+    @Test
+    void list_fullWidthBlankKeyword_treatedAsUnspecified() {
+      when(resourceRepository.findByIsActiveTrue(pageable))
+          .thenReturn(new PageImpl<>(java.util.List.of(room)));
+
+      resourceService.list(
+          null, IDEOGRAPHIC_SPACE + IDEOGRAPHIC_SPACE, null, null, false, pageable);
+
+      verify(resourceRepository).findByIsActiveTrue(pageable);
+      verify(resourceRepository, never()).findAll(anySpec(), any(Pageable.class));
+    }
+
+    @Test
+    void list_blankKeywordWithTimeFilter_usesDerivedQueryForCandidates() {
+      when(resourceRepository.findByIsActiveTrue()).thenReturn(java.util.List.of(room));
+      when(reservationRepository.findByResource_IdInAndStatusIn(anyCollection(), anyCollection()))
+          .thenReturn(java.util.List.of());
+
+      Page<ResourceResponse> result =
+          resourceService.list(null, IDEOGRAPHIC_SPACE, from, to, false, pageable);
+
+      assertThat(result.getContent()).hasSize(1);
+      verify(resourceRepository).findByIsActiveTrue();
+      verify(resourceRepository, never()).findAll(anySpec());
+    }
+
+    @Test
+    void list_keywordWithoutTimeFilter_usesPagedSpecification() {
+      when(resourceRepository.findAll(anySpec(), eq(pageable)))
+          .thenReturn(new PageImpl<>(java.util.List.of(room)));
+
+      Page<ResourceResponse> result =
+          resourceService.list(null, " 会議室 ", null, null, false, pageable);
+
+      assertThat(result.getContent()).hasSize(1);
+      assertThat(result.getContent().get(0).name()).isEqualTo("第1会議室");
+      verify(resourceRepository).findAll(anySpec(), eq(pageable));
+      verify(resourceRepository, never()).findByIsActiveTrue(any(Pageable.class));
+      verify(resourceRepository, never()).findAll(pageable);
+    }
+
+    @Test
+    void list_keywordAsAdminWithoutTimeFilter_usesPagedSpecification() {
+      when(resourceRepository.findAll(anySpec(), eq(pageable)))
+          .thenReturn(new PageImpl<>(java.util.List.of(room, equipment)));
+
+      Page<ResourceResponse> result = resourceService.list(null, "a", null, null, true, pageable);
+
+      assertThat(result.getContent()).hasSize(2);
+      verify(resourceRepository, never()).findAll(pageable);
+    }
+
+    @Test
+    void list_keywordWithTimeFilter_usesSpecificationThenExcludesOccupied() {
+      when(resourceRepository.findAll(anySpec())).thenReturn(java.util.List.of(room, equipment));
+      Reservation occupying =
+          makeReservation(
+              UUID.randomUUID(),
+              room,
+              from.minusHours(1),
+              to.plusHours(1),
+              ReservationStatus.APPROVED);
+      when(reservationRepository.findByResource_IdInAndStatusIn(anyCollection(), anyCollection()))
+          .thenReturn(java.util.List.of(occupying));
+
+      Page<ResourceResponse> result = resourceService.list(null, "a", from, to, false, pageable);
+
+      // keyword に一致した候補のうち、占有予約のあるリソースだけが除外される
+      assertThat(result.getContent()).hasSize(1);
+      assertThat(result.getContent().get(0).name()).isEqualTo("プロジェクター");
+      assertThat(result.getTotalElements()).isEqualTo(1);
+      verify(resourceRepository, never()).findByIsActiveTrue();
     }
   }
 

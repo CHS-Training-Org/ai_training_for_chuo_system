@@ -7,6 +7,7 @@ import com.example.bookflow.domain.ReservationStatus;
 import com.example.bookflow.domain.Resource;
 import com.example.bookflow.domain.ResourceCategory;
 import com.example.bookflow.domain.ResourceRepository;
+import com.example.bookflow.domain.ResourceSpecifications;
 import com.example.bookflow.presentation.dto.CreateResourceRequest;
 import com.example.bookflow.presentation.dto.OccupiedSlot;
 import com.example.bookflow.presentation.dto.ResourceResponse;
@@ -62,7 +63,11 @@ public class ResourceService {
    * <p>ADMIN は {@code is_active = false} のリソースも含む。 {@code from} / {@code to} を指定した場合は、当該時間帯に {@code
    * PENDING} / {@code APPROVED} の予約が存在するリソースを除外する（Java 側で重複判定）。
    *
+   * <p>{@code keyword} は {@link #normalizeKeyword} で前後の空白（全角スペースを含む）を除去し、
+   * 除去後に空なら未指定として扱う。指定がある場合は、リソース名または説明に 部分一致するリソースのみに絞り込む（大文字・小文字を区別しない）。他の条件とは AND で組み合わせる。
+   *
    * @param category カテゴリフィルタ（null の場合は全カテゴリ）
+   * @param keyword キーワード（null・空白のみの場合はフィルタしない）
    * @param from 空き確認の開始日時（null の場合はフィルタしない）
    * @param to 空き確認の終了日時（null の場合はフィルタしない）
    * @param isAdmin ADMIN ロールであれば inactive を含む
@@ -72,19 +77,30 @@ public class ResourceService {
   @Transactional(readOnly = true)
   public Page<ResourceResponse> list(
       ResourceCategory category,
+      String keyword,
       LocalDateTime from,
       LocalDateTime to,
       boolean isAdmin,
       Pageable pageable) {
+    String normalizedKeyword = normalizeKeyword(keyword);
     if (from != null && to != null) {
-      return listWithAvailabilityFilter(category, from, to, isAdmin, pageable);
+      return listWithAvailabilityFilter(category, normalizedKeyword, from, to, isAdmin, pageable);
     }
-    return listPaginated(category, isAdmin, pageable);
+    return listPaginated(category, normalizedKeyword, isAdmin, pageable);
   }
 
-  /** from/to 指定なし：通常ページネーション。 */
+  /**
+   * from/to 指定なし：通常ページネーション。
+   *
+   * <p>キーワードなしは従来の派生クエリ、あり（正規化済み・null 不可）は {@link ResourceSpecifications} の検索条件を使う。
+   */
   private Page<ResourceResponse> listPaginated(
-      ResourceCategory category, boolean isAdmin, Pageable pageable) {
+      ResourceCategory category, String keyword, boolean isAdmin, Pageable pageable) {
+    if (keyword != null) {
+      return resourceRepository
+          .findAll(ResourceSpecifications.search(category, keyword, !isAdmin), pageable)
+          .map(ResourceResponse::from);
+    }
     Page<Resource> page;
     if (isAdmin) {
       page =
@@ -107,12 +123,13 @@ public class ResourceService {
    */
   private Page<ResourceResponse> listWithAvailabilityFilter(
       ResourceCategory category,
+      String keyword,
       LocalDateTime from,
       LocalDateTime to,
       boolean isAdmin,
       Pageable pageable) {
-    // 1. 候補リソースを全取得（ページネーション前）
-    List<Resource> candidates = fetchAllCandidates(category, isAdmin);
+    // 1. 候補リソースを全取得（ページネーション前。キーワードの絞り込みは DB 側で済ませる）
+    List<Resource> candidates = fetchAllCandidates(category, keyword, isAdmin);
 
     // 2. 候補のうち占有済み予約があるリソース ID を特定（1 クエリ）
     List<UUID> candidateIds = candidates.stream().map(Resource::getId).toList();
@@ -138,7 +155,11 @@ public class ResourceService {
     return new PageImpl<>(content, pageable, total);
   }
 
-  private List<Resource> fetchAllCandidates(ResourceCategory category, boolean isAdmin) {
+  private List<Resource> fetchAllCandidates(
+      ResourceCategory category, String keyword, boolean isAdmin) {
+    if (keyword != null) {
+      return resourceRepository.findAll(ResourceSpecifications.search(category, keyword, !isAdmin));
+    }
     if (isAdmin) {
       return category != null
           ? resourceRepository.findByCategory(category)
@@ -253,6 +274,23 @@ public class ResourceService {
     return resourceRepository
         .findById(id)
         .orElseThrow(() -> new ResourceNotFoundException("リソースが存在しません: " + id));
+  }
+
+  /**
+   * キーワードの前後の空白を除去する。除去後に空なら {@code null}（未指定）を返す。
+   *
+   * <p>空白は {@link Character#isWhitespace(int)} が真の文字（半角スペース・タブ・改行・全角スペース U+3000 など）。 {@link
+   * String#trim()} は U+0020 以下の文字しか除去せず全角スペースが残るため、{@link String#strip()} を使う。 内側の空白は残す（語に分割しない）。
+   *
+   * @param keyword 入力されたキーワード（null 可）
+   * @return 除去後のキーワード。未指定または空白のみの場合は {@code null}
+   */
+  public static String normalizeKeyword(String keyword) {
+    if (keyword == null) {
+      return null;
+    }
+    String stripped = keyword.strip();
+    return stripped.isEmpty() ? null : stripped;
   }
 
   /**

@@ -52,6 +52,55 @@ describe("listResourcesAction", () => {
     expect(result.content).toHaveLength(1);
   });
 
+  it("keyword 指定時: クエリパラメータ keyword に載せて BE へ渡す", async () => {
+    let requestedUrl: URL | undefined;
+    server.use(
+      http.get("/api/backend/resources", ({ request }) => {
+        requestedUrl = new URL(request.url);
+        return HttpResponse.json({
+          content: [],
+          number: 0,
+          size: 20,
+          totalElements: 0,
+          totalPages: 0,
+          first: true,
+          last: true,
+        });
+      }),
+    );
+
+    await listResourcesAction({ category: "ROOM", keyword: "会議室" });
+
+    expect(requestedUrl?.searchParams.get("keyword")).toBe("会議室");
+    expect(requestedUrl?.searchParams.get("category")).toBe("ROOM");
+  });
+
+  it("keyword が未指定・空文字の場合: クエリパラメータに keyword を載せない", async () => {
+    const requestedUrls: URL[] = [];
+    server.use(
+      http.get("/api/backend/resources", ({ request }) => {
+        requestedUrls.push(new URL(request.url));
+        return HttpResponse.json({
+          content: [],
+          number: 0,
+          size: 20,
+          totalElements: 0,
+          totalPages: 0,
+          first: true,
+          last: true,
+        });
+      }),
+    );
+
+    await listResourcesAction({ category: "ROOM" });
+    await listResourcesAction({ keyword: "" });
+
+    expect(requestedUrls).toHaveLength(2);
+    for (const url of requestedUrls) {
+      expect(url.searchParams.has("keyword")).toBe(false);
+    }
+  });
+
   it("401 時: ApiClientError をスローする", async () => {
     server.use(
       http.get("/api/backend/resources", () => {
