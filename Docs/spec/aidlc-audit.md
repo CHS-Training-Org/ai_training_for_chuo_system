@@ -6,7 +6,7 @@ tags:
   - ai-dlc
   - audit
   - log
-timestamp: 2026-08-29
+timestamp: 2026-11-07
 ---
 
 # AI-DLC Audit Log
@@ -14,6 +14,7 @@ timestamp: 2026-08-29
 > このファイルは AI-DLC エンジン（`.claude/skills/aidlc/SKILL.md`、`/aidlc` スキル）が管理する追記専用の監査ログ。
 > 上流の `aidlc-docs/audit.md` に相当（BookFlow 翻案：`Docs/spec/aidlc-audit.md`）。
 > **CRITICAL**: このファイルは常に追記のみ。上書き・再生成は禁止。
+> 例外：前の作業の記録が残っている状態で `/aidlc` を起動すると、Pre-flight が確認したうえでこのテンプレート（`.claude/skills/aidlc/templates/aidlc-audit.md`）に初期化する（次の作業を始める前の初期化であり、ワークフロー実行中の上書きではない）。
 
 ---
 
@@ -32,193 +33,238 @@ timestamp: 2026-08-29
 -->
 
 ## Initial User Request
-**Timestamp**: 2026-12-11T09:06:49Z
-**User Input**: "resource-list-filter の課題を AI-DLC で進めて"
-**AI Response**: "/aidlc を起動。Pre-flight：`Docs/spec/aidlc-state.md` はテンプレートのまま（新規）。現在ブランチ `feature/CHS-aoki-kazuhiko/23-resource-list-filter-aidlc` は規約に合致するため質問なしで `<short-desc>` = `resource-list-filter` を対象タスクとして採用。対象シート：`docs-next/docs/spec/enhancements/beginner/resource-list-filter.md`（存在確認済み）。"
+**Timestamp**: 2026-12-18T10:05:58Z
+**User Input**: "/aidlc"
+**AI Response**: "Pre-flight：`Docs/spec/aidlc-state.md` に前の作業（STEP-04：`feature/CHS-aoki-kazuhiko/23-resource-list-filter-aidlc`、Status: Complete）の記録があり、現在のブランチと不一致のため『前の作業の記録』と判定。AskUserQuestion で確認し、回答『新しい作業として始める (Recommended)』に従ってテンプレートから初期化（aidlc-state.md / aidlc-audit.md を上書き、Docs/spec/aidlc-docs/ を削除）。記録ファイルに未コミットの変更はなかった。初期化前の Target Branch は現在のブランチと異なるため、現在のブランチ `feature/CHS-aoki-kazuhiko/28-usage-statistics` を規約合致として質問なしで採用。対象シート：`docs-next/docs/spec/enhancements/intermediate/usage-statistics.md`（Issue #28）。"
 **Context**: Pre-flight / Workspace Detection 開始
 
 ---
 
 ## Workspace Detection
-**Timestamp**: 2026-12-11T09:10:00Z
+**Timestamp**: 2026-12-18T10:10:00Z
 **User Input**: "(自動実行ステージ。承認不要)"
-**AI Response**: "Brownfield と判定（Java/Spring Boot + Gradle のバックエンド、Next.js/TypeScript + pnpm のフロントエンド、既存ソースあり）。`Docs/spec/aidlc-docs/inception/reverse-engineering/` に成果物なし → 次は Reverse Engineering。`Docs/spec/aidlc-state.md` の Project Information に Target Branch / Target Enhancement Sheet を記入。"
+**AI Response**: "Brownfield と判定（Java 25 / Spring Boot 4.0 + Gradle のバックエンド、Next.js 15 / TypeScript + pnpm のフロントエンド）。初期化で `Docs/spec/aidlc-docs/inception/reverse-engineering/` が無いため、次は Reverse Engineering。Project Information に Target Branch / Target Enhancement Sheet を記入。"
 **Context**: INCEPTION - Workspace Detection 完了。Next: Reverse Engineering
 
 ---
 
 ## Reverse Engineering - 成果物生成
-**Timestamp**: 2026-12-11T09:20:00Z
+**Timestamp**: 2026-12-18T10:30:00Z
 **User Input**: "(自動遷移)"
-**AI Response**: "課題の対象範囲（リソース一覧の検索・フィルタ）に絞って既存コードを解析し、`Docs/spec/aidlc-docs/inception/reverse-engineering/` に 9 ファイルを生成。承認待ち。"
-**Context**: INCEPTION - Reverse Engineering。解析範囲は本課題に関わる部分（`GET /api/resources` 系の BE 4 層と `/resources` 画面）に限定（depth-levels の「複雑さに合わせた粒度」に従う）。
+**AI Response**: "本課題（利用実績の集計 API・ADMIN 限定・グラフ画面）に関わる範囲を中心に既存コードを解析し、`Docs/spec/aidlc-docs/inception/reverse-engineering/` に 9 ファイルを生成。既存の不整合（screen-spec.md と spec/index.md の『全 10 画面』の表記と、画面一覧表の 11 行）を記録。承認待ち。"
+**Context**: INCEPTION - Reverse Engineering。解析範囲は課題に関わる部分（予約データ、認可、ADMIN 画面、ダッシュボード、API クライアント、仕様書の該当箇所）に限定
+
+---
+
+## 訂正 - タイムスタンプ
+**Timestamp**: 2026-12-18T10:11:31Z
+**User Input**: "Analysis Date は date -u で取った実際の時刻にして"
+**AI Response**: "RE の reverse-engineering-timestamp.md の Analysis Date を、date -u で取得した実時刻 2026-12-18T10:10:28Z にした。あわせて、この監査ログの直前の 2 エントリのタイムスタンプが実測でなかったことを訂正する：『Workspace Detection』（記載 2026-12-18T10:10:00Z）は実時刻を取得しておらず、2026-12-18T10:05:58Z〜10:10:28Z の間に実施した。『Reverse Engineering - 成果物生成』（記載 2026-12-18T10:30:00Z、未来の時刻）は、実際には 2026-12-18T10:10:28Z に成果物を生成した。追記専用の規律に従い元のエントリは書き換えず、本エントリで訂正する。以降のタイムスタンプは date -u の実時刻を使う。"
+**Context**: INCEPTION - Reverse Engineering（承認待ち）。監査ログの訂正
 
 ---
 
 ## Reverse Engineering - 承認
-**Timestamp**: 2026-12-11T09:30:00Z
-**User Input**: "(ExitPlanMode による計画の承認。RE 成果物と以降のステージ計画を含む計画が承認された)"
-**AI Response**: "計画承認を RE 成果物の承認と解釈し、Requirements Analysis（Minimal 深度）へ進む。確認質問（検索ロジック・キーワードの扱い・ワイルドカード・拡張機能オプトイン）を AskUserQuestion で行う。"
+**Timestamp**: 2026-12-21T06:28:41Z
+**User Input**: "Approve & Continue"
+**AI Response**: "RE 成果物を承認と解釈。Requirements Analysis へ進む。シートの要件は明確だが、利用率の定義・期間をまたぐ予約の扱い・集計方式・グラフライブラリ・画面の置き場所・期間未指定時の挙動・対象リソースが未確定のため、AskUserQuestion で確認する（BookFlow ではファイル方式の質問は使わない）。"
 **Context**: INCEPTION - Reverse Engineering 承認 → Requirements Analysis 開始
 
 ---
 
-## Requirements Analysis - 確認質問の回答
-**Timestamp**: 2026-12-11T09:40:00Z
-**User Input**: "キーワード検索の実装方式=JPA Specification (Recommended) / キーワードの区切りの扱い=単一語の部分一致 (Recommended) / %や_の扱い=リテラルとして扱う (Recommended) / 拡張機能=なし"
-**AI Response**: "回答に矛盾・曖昧さなし。要件書 `Docs/spec/aidlc-docs/inception/requirements/requirements.md`（Minimal）を作成。拡張機能 3 件はすべて No として state に記録。User Stories は SKIP と判定（単一ペルソナの小拡張）。"
-**Context**: INCEPTION - Requirements Analysis 完了
+## Requirements Analysis - 確認質問の回答と要件書の作成
+**Timestamp**: 2026-12-21T06:45:33Z
+**User Input**: "1 回目：利用率=件数と合計時間のみ (Recommended) / 期間の境界=重なる部分だけ数える (Recommended) / 集計方式=JPQL で取得し Java で集計 (Recommended) / グラフ=recharts (Recommended)。2 回目：画面=新規 /admin/statistics (Recommended) / 期間未指定=API では必須、画面の初期値は当月 (Recommended) / 対象=全リソース（無効・0 件も含む） (Recommended) / 拡張機能=なし"
+**AI Response**: "回答に矛盾・曖昧さなし。要件書 Docs/spec/aidlc-docs/inception/requirements/requirements.md（Standard 深度、FR-01〜FR-11）を作成。細部（半開区間、分単位、配列レスポンス、並び順、期間上限なし、総数表記を実数 12 に直す、一覧表の併記）は『AI が置いた既定の判断』として明記し、承認時に変更可とした。拡張機能 3 件は No。承認待ち。"
+**Context**: INCEPTION - Requirements Analysis、承認待ち
 
 ---
 
-## Workflow Planning - 計画提示
-**Timestamp**: 2026-12-11T09:45:00Z
-**User Input**: "(自動遷移)"
-**AI Response**: "実行計画 `Docs/spec/aidlc-docs/inception/plans/execution-plan.md` を作成し提示。Application Design / Units Generation / Functional Design / NFR / Infrastructure Design は SKIP。Code Generation と Build and Test を EXECUTE。学習者のチャットでの承認を待つ。"
+## Requirements Analysis - 承認（追記あり）
+**Timestamp**: 2026-12-21T06:48:42Z
+**User Input**: "Approve & Continue。ただし「当月」の初期値は Asia/Tokyo 基準で計算することを要件に追記して。"
+**AI Response**: "要件書の FR-08、既定の判断（タイムゾーン）、受入条件のテスト項目に、当月の初期値を Asia/Tokyo 基準で計算することを追記し、承認とした。User Stories は『新しいユーザー向け機能（ADMIN の新画面）』が High Priority（ALWAYS Execute）に当たるため EXECUTE と判定。"
+**Context**: INCEPTION - Requirements Analysis 完了 → User Stories 開始
+
+---
+
+## User Stories - Part 1 計画の承認依頼
+**Timestamp**: 2026-12-21T07:00:10Z
+**User Input**: "分け方=利用者の操作の流れ (Recommended) / 受入条件=Given / When / Then (Recommended) / ペルソナ=ADMIN と、拒否される側 (Recommended)"
+**AI Response**: "実施判断 Docs/spec/aidlc-docs/inception/plans/user-stories-assessment.md（Execute: Yes）と、計画 Docs/spec/aidlc-docs/inception/plans/story-generation-plan.md（US-01〜US-04、4 ステップ）を作成。回答に曖昧さなし。計画の承認を依頼。"
+**Context**: INCEPTION - User Stories Part 1、承認待ち
+
+---
+
+## User Stories - Part 1 計画の承認
+**Timestamp**: 2026-12-21T07:03:40Z
+**User Input**: "Approve & Continue"
+**AI Response**: "ストーリー生成計画を承認と解釈。Part 2（生成）を Step 1 から実行する。"
+**Context**: INCEPTION - User Stories Part 1 承認 → Part 2
+
+---
+
+## User Stories - Part 2 生成完了、承認依頼
+**Timestamp**: 2026-12-21T07:04:07Z
+**User Input**: "(計画に従い自動実行)"
+**AI Response**: "personas.md（P-01 ADMIN、P-02 MEMBER / APPROVER）と stories.md（US-01〜US-04、Given/When/Then、要件との対応表、要件書の受入条件との突き合わせ表）を生成。計画の 4 ステップを完了。US-03 の境界の例の期間の長さ 44,640 分は計算で確認済み。承認を依頼。"
+**Context**: INCEPTION - User Stories Part 2、承認待ち
+
+---
+
+## User Stories - 承認
+**Timestamp**: 2026-12-21T07:13:48Z
+**User Input**: "Approve & Continue"
+**AI Response**: "ユーザーストーリー（US-01〜US-04）とペルソナを承認と解釈。User Stories 完了。Workflow Planning へ進む。"
+**Context**: INCEPTION - User Stories 完了 → Workflow Planning
+
+---
+
+## Workflow Planning - 計画の提示、承認依頼
+**Timestamp**: 2026-12-21T07:16:55Z
+**User Input**: "(User Stories の承認を受けて自動実行)"
+**AI Response**: "Docs/spec/aidlc-docs/inception/plans/execution-plan.md を作成。判定: Application Design=EXECUTE（新しい Controller・Service・DTO・画面・Server Action を作るため）、Units Generation=SKIP（単一の縦切り）、Functional Design=SKIP（集計ルールは FR-04・FR-05・既定の判断・US-03 の具体例で確定済み、新しいデータモデルなし）、NFR Requirements / NFR Design / Infrastructure Design=SKIP（新しい NFR・インフラ変更なし、recharts は要件で決定済み）、Code Generation / Build and Test=EXECUTE。リスクは Low〜Medium（切り詰めの境界、当月の TZ、recharts と React 19・jsdom）。Mermaid 図とテキストの代替表現を記載。学習者のチャットでの承認を依頼。"
 **Context**: INCEPTION - Workflow Planning、承認待ち
 
 ---
 
-## Requirements Analysis - 要件の追記
-**Timestamp**: 2026-12-11T09:55:00Z
-**User Input**: "要件に次を追加して。\n- FR-03 補足：URL の keyword をフォームの初期値に反映し、リロード後も入力値が残る\n- 空白には全角スペースも含む（全角スペースのみも未指定扱い）\n- スコープ外：from / to の片方だけ指定すると 400 でエラー画面になる既存の挙動は本課題では修正しない\n- 受入条件のテスト確認項目に追加：大文字・小文字を区別しないこと（FR-02）、description が null のリソースがあってもエラーにならないこと、キーワード検索時も ADMIN と一般ユーザーで active/inactive の出し分けが保たれること（FR-06）"
-**AI Response**: "requirements.md に FR-03a、全角スペースの扱い、スコープ外、テスト確認項目を追記。Workflow Planning の承認待ちは継続。"
-**Context**: INCEPTION - Requirements Analysis の修正（計画の EXECUTE/SKIP 判定に変更なし）
-
----
-
 ## Workflow Planning - 承認
-**Timestamp**: 2026-12-11T10:00:00Z
-**User Input**: "進めてください"
-**AI Response**: "実行計画を承認と解釈。Workflow Planning を完了とし、Code Generation Part 1（計画作成）へ進む。"
-**Context**: INCEPTION - Workflow Planning 承認 → CONSTRUCTION - Code Generation
+**Timestamp**: 2026-12-21T07:19:54Z
+**User Input**: "Approve & Continue"
+**AI Response**: "実行計画を承認と解釈。Workflow Planning 完了。Application Design（EXECUTE）へ進む。"
+**Context**: INCEPTION - Workflow Planning 完了 → Application Design
 
 ---
 
-## Code Generation - Part 1 計画の承認依頼
-**Timestamp**: 2026-12-11T10:10:00Z
-**User Input**: "(自動遷移)"
-**AI Response**: "Code Generation 計画 `Docs/spec/aidlc-docs/construction/plans/keyword-search-code-generation-plan.md`（全 14 ステップ）を作成し、承認を依頼。"
+## Application Design - 設計の質問への回答
+**Timestamp**: 2026-12-21T07:32:19Z
+**User Input**: "予約の取得=条件付き JPQL を追加 (Recommended) / 再取得=URL のクエリで受け渡す (Recommended) / グラフの形=グラフを 2 つ並べる (Recommended) / 戻り値の型=既存に合わせて DTO を返す (Recommended)"
+**AI Response**: "計画 Docs/spec/aidlc-docs/inception/plans/application-design-plan.md に回答を記録。曖昧さ・矛盾なし。"
+**Context**: INCEPTION - Application Design、質問の回答
+
+---
+
+## Application Design - 成果物の生成、承認依頼
+**Timestamp**: 2026-12-21T07:32:19Z
+**User Input**: "(回答を受けて自動実行)"
+**AI Response**: "Docs/spec/aidlc-docs/inception/application-design/ に components.md、component-methods.md、services.md、component-dependency.md、application-design.md を作成。BE: StatisticsController（ADMIN 限定、from/to 必須）、StatisticsService（from >= to で ValidationException、全リソースと重なる APPROVED 予約から件数・切り詰めた分数を集計、合計分数の降順・名前の昇順）、ResourceUsageResponse、ReservationRepository.findOverlappingByStatusFetch。FE: admin/statistics/page.tsx、StatisticsPeriodForm、UsageCharts（recharts の棒グラフ 2 つ）、server/actions/statistics.ts、lib/statistics.ts（当月の計算 Asia/Tokyo・時間の換算）、nav-items.ts。Reservation のフィールド名 startAt・endAt と、必須パラメータ欠落時の 400 VALIDATION_ERROR は既存コードで確認済み。承認を依頼（Units Generation は SKIP 予定のため、次は CONSTRUCTION の Code Generation）。"
+**Context**: INCEPTION - Application Design、承認待ち
+
+---
+
+## Application Design - 承認と修正
+**Timestamp**: 2026-12-21T07:36:38Z
+**User Input**: "Approve & Continue。ただし application-design.md の対応表の FR-01・FR-05 のストーリーを stories.md と揃えて。"
+**AI Response**: "application-design.md の「要件・ストーリーとの対応」を stories.md の対応表に合わせて修正（FR-01: US-03 → US-01、FR-05: US-01、US-03 → US-03）。ほかの行は一致を確認済み。Application Design を承認と解釈し完了。Units Generation / Functional Design / NFR Requirements / NFR Design / Infrastructure Design は計画どおり SKIP。CONSTRUCTION - Code Generation（Part 1 計画）へ進む。"
+**Context**: INCEPTION - Application Design 完了 → CONSTRUCTION - Code Generation
+
+---
+
+## Code Generation - Part 1 計画の提示、承認依頼
+**Timestamp**: 2026-12-21T07:40:24Z
+**User Input**: "(Application Design の承認を受けて自動実行)"
+**AI Response**: "Docs/spec/aidlc-docs/construction/plans/usage-statistics-code-generation-plan.md を作成（22 ステップ。A: Spec-first（/update-spec で api-spec・screen-spec・requirements・spec/index）、B〜D: BE（Repository の JPQL、DTO、StatisticsService、StatisticsController）、E: BE テスト（Service の Mockito、JPQL の H2 結合、Controller の結合と OpenAPI）、F: FE（recharts、Zod、Server Action、当月の計算、画面 4 ファイル、ナビ）、G: FE テスト、H: 検証とまとめ、I: コミット（docs・backend・frontend の 3 分割、Refs #28 想定、AI-DLC の記録は別扱い））。設計からの変更点として、一覧表をテストしやすいよう UsageTable.tsx に分ける。承認を依頼。"
 **Context**: CONSTRUCTION - Code Generation Part 1、承認待ち
 
 ---
 
-## Code Generation - Part 1 計画の修正依頼
-**Timestamp**: 2026-12-11T10:20:00Z
-**User Input**: "計画を修正して。\n- Step 6 の検索条件のケース（名称一致、説明文一致、大文字小文字、description が null、カテゴリとの AND、% と _ のリテラル検索、半角・全角スペースのみ、ADMIN/一般ユーザーの active 出し分け）は、Mockito のサービステストでは Specification の絞り込みを検証できないので、ResourceSpecifications を実際の DB に対して検証する Repository 層のテストとして追加して。既存の ResourceControllerTest と同じ構成（@SpringBootTest + test プロファイル）で書くこと。\n- コミットは、仕様書・バックエンド・フロントエンドの 3 つに分け、仕様書のコミットを先頭にして。"
-**AI Response**: "Step 6 を `ResourceSpecificationsTest`（@SpringBootTest + @ActiveProfiles(\"test\")、H2 実 DB）に差し替え。Step 15（3 コミット分割、仕様書が先頭）を追加。全 15 ステップ。再承認を依頼。"
-**Context**: CONSTRUCTION - Code Generation Part 1 の計画修正、承認待ち
+## Code Generation - Part 1 計画の承認と修正
+**Timestamp**: 2026-12-21T07:41:17Z
+**User Input**: "Approve & Continue。Step 8 に、from/to が秒なし（YYYY-MM-DDTHH:mm）でも 200 になるテストを追加して。"
+**AI Response**: "（経緯の訂正）直前のエントリ（2026-12-21T07:40:24Z）は計画ファイルの書き込みと同時に記録したが、書き込みはこの返答とともに拒否されていた。計画ファイルは今回、Step 8 に「from・to が秒なし（YYYY-MM-DDTHH:mm、datetime-local の形）でも 200 になる」テストを加えて作成した。設計メモにも、秒なしの形を Step 8 で確かめる旨を追記。計画を承認と解釈し、Part 2（生成）を Step 1 から実行する。"
+**Context**: CONSTRUCTION - Code Generation Part 1 承認 → Part 2
 
 ---
 
-## Code Generation - Part 1 計画の承認
-**Timestamp**: 2026-12-11T10:30:00Z
-**User Input**: "この計画で進めて。"
-**AI Response**: "Code Generation 計画（全 15 ステップ）を承認と解釈。Part 2（生成）を Step 1 から開始。"
-**Context**: CONSTRUCTION - Code Generation Part 1 承認 → Part 2 開始
-
----
-
-## Code Generation - Step 1 完了（Spec-first）
-**Timestamp**: 2026-12-11T10:40:00Z
-**User Input**: "(計画に従い自動実行)"
-**AI Response**: "`/update-spec` で `api-spec.md`（`keyword` クエリパラメータ・注記・リクエスト例）と `screen-spec.md`（キーワード入力欄）を更新し、`last_updated` を 2026-12-11 に更新。`scripts/build-docs.sh` は docs コンテナが再起動中のため実行できず未検証（リンク・アンカーの追加なし）。"
+## Code Generation - Step 1（仕様書の更新）
+**Timestamp**: 2026-12-21T07:52:15Z
+**User Input**: "要件 ID=新しい接頭辞 STAT- (Recommended)"
+**AI Response**: "/update-spec で仕様書を更新。api-spec.md（エンドポイント一覧に §統計、§統計 に GET /api/statistics/resources。秒を省略した形も受け付ける旨を明記）、screen-spec.md（画面一覧 12 番、サイドナビ、§統計 の /admin/statistics、description を全 12 画面に）、requirements.md（一覧の前文、UC-10、§統計 の STAT-01〜STAT-05、API 権限マトリクス、画面アクセス権限、重複予約チェック仕様に #reservation-overlap）、index.md（全 12 画面）、画面遷移図の drawio にノード追加。要件 ID は既存の DASH-01・DASH-02 と衝突するため AskUserQuestion で確認し、STAT- を採用。運営ノートの写し元には当たらない。bash scripts/build-docs.sh 成功。"
 **Context**: CONSTRUCTION - Code Generation Part 2、Step 1 完了
 
 ---
 
-## Code Generation - Step 2〜8 完了（バックエンド）
-**Timestamp**: 2026-12-11T11:20:00Z
-**User Input**: "(計画に従い自動実行。途中でユーザーから「期間指定ありの分岐でキーワードが効いていることを証明するテストを追加して」との指示あり)"
-**AI Response**: "`ResourceSpecifications`（新規）、`ResourceRepository`（`JpaSpecificationExecutor` 追加・不要な派生クエリ 6 本を削除）、`ResourceService`、`ResourceController` を変更。`ResourceSpecificationsTest`（新規・19 件、H2 実 DB）、`ResourceControllerTest`（keyword 9 件追加）、`ResourceServiceTest`（シグネチャ追従）。ユーザー指示に従い、期間指定ありで『一致しないキーワード→0 件』『一致するキーワード＋空き時間帯→返る』を追加。ミューテーション確認：エスケープ除去で 3 件、期間指定分岐でキーワード無視で 1 件が落ちることを確認し、元に戻した。BE 全体 `spotlessCheck checkstyleMain test` 成功（Controller 30 件を含め全件 pass）。"
-**Context**: CONSTRUCTION - Code Generation Part 2、Step 2〜8 完了
-
----
-
-## Code Generation - Step 9〜14 完了、生成完了
-**Timestamp**: 2026-12-11T11:50:00Z
+## Code Generation - Part 2 生成完了、承認依頼
+**Timestamp**: 2026-12-21T08:21:27Z
 **User Input**: "(計画に従い自動実行)"
-**AI Response**: "FE（`resources.ts`・`page.tsx`・`ResourceFilterForm.tsx`・`resources.test.ts`）を変更。`pnpm lint` / `format:check` / `tsc --noEmit` / `pnpm test`（82 件）成功。サマリーを `Docs/spec/aidlc-docs/construction/keyword-search/code/summary.md` に作成。Step 15（コミット）は承認後に `/commit-push` で実行。完了メッセージ（2 択）を提示し承認待ち。"
-**Context**: CONSTRUCTION - Code Generation Part 2 完了、承認待ち
+**AI Response**: "計画の Step 2〜21 を実行。BE: ReservationRepository.findOverlappingByStatusFetch、ResourceUsageResponse、StatisticsService、StatisticsController、テスト 3 クラス 26 件（秒なしの日時で 200 を含む）。FE: recharts@^3.11.3、ResourceUsageResponseSchema、getResourceUsageAction、lib/statistics.ts、admin/statistics の page・StatisticsPeriodForm・UsageCharts・UsageTable、nav-items、テスト 4 ファイル追加と nav-items.test 更新。検証: gradlew spotlessApply checkstyleMain test 成功（177 件、Checkstyle 警告 2 件は既存）、pnpm lint・format・format:check・test（111 件）・build 成功。計画からの変更: 空欄時のメッセージとテスト 1 件追加、datetime-local は fireEvent.change で入力。まとめ Docs/spec/aidlc-docs/construction/usage-statistics/code/summary.md。2 択の完了メッセージで承認を依頼。Step 22（コミット）は承認後。"
+**Context**: CONSTRUCTION - Code Generation Part 2、承認待ち
 
 ---
 
-## Code Generation - 承認
-**Timestamp**: 2026-12-11T12:00:00Z
-**User Input**: "Build and Test に進んでください"
-**AI Response**: "Code Generation を承認（Continue to Next Stage）と解釈。Code Generation 完了。Build and Test へ進む。"
-**Context**: CONSTRUCTION - Code Generation 承認 → Build and Test
+## Code Generation - 完了前の修正（グラフの色）
+**Timestamp**: 2026-12-21T08:35:09Z
+**User Input**: "(完了メッセージの前の自己確認)"
+**AI Response**: "UsageCharts の棒の fill を var(--color-primary) から var(--primary) に変更。--color-primary は globals.css の @theme inline 内にあり、実行時の CSS 変数として出力されない可能性があるため、:root で定義された --primary を参照する。pnpm lint・format:check・関連テスト 18 件成功。summary.md に追記。画面側の 403 は既存の /admin/users と同じく AdminLayout で止める形であることを確認（Build and Test の画面確認で MEMBER / APPROVER の直接アクセスを確かめる）。"
+**Context**: CONSTRUCTION - Code Generation Part 2、承認待ち
 
 ---
 
-## Build and Test - 実行と手順書の作成
-**Timestamp**: 2026-12-11T12:30:00Z
-**User Input**: "(Build and Test 開始の承認は直前のエントリを参照)"
-**AI Response**: "`./gradlew clean build` 成功（151 件 pass）、`pnpm build` 成功（FE 82 件 pass）。手順書 4 ファイルを `Docs/spec/aidlc-docs/construction/build-and-test/` に作成。画面の手動確認・Playwright・docs ビルドは未実施（サービス未起動／docs コンテナ再起動中）。承認を依頼。"
+## Code Generation - 承認と追加テスト
+**Timestamp**: 2026-12-21T08:42:25Z
+**User Input**: "Continue to Next Stage。ただし StatisticsControllerTest に from=abc のような不正な日時で 400 VALIDATION_ERROR になるテストが無ければ追加して。"
+**AI Response**: "StatisticsControllerTest に不正な日時のテストが無かったため 2 件追加（from=abc、to=2027-13-45T99:99。どちらも 400 VALIDATION_ERROR。MethodArgumentTypeMismatchException を GlobalExceptionHandler が処理）。gradlew spotlessApply checkstyleMain test 成功（179 件、StatisticsControllerTest は 13 件）。summary.md を更新。Code Generation を承認と解釈し完了。Build and Test へ進む。"
+**Context**: CONSTRUCTION - Code Generation 完了 → Build and Test
+
+---
+
+## Build and Test Stage
+**Timestamp**: 2026-12-21T08:50:55Z
+**Build Status**: Success（./gradlew clean build、pnpm lint・format:check・tsc --noEmit・build）
+**Test Status**: Pass（BE 179 件、FE 111 件。画面の手動確認は未実施）
+**Files Generated**:
+- Docs/spec/aidlc-docs/construction/build-and-test/build-instructions.md
+- Docs/spec/aidlc-docs/construction/build-and-test/unit-test-instructions.md
+- Docs/spec/aidlc-docs/construction/build-and-test/integration-test-instructions.md（画面確認のシナリオ 11 件、確認用データの追加と削除の SQL）
+- Docs/spec/aidlc-docs/construction/build-and-test/build-and-test-summary.md
+- performance / security / contract / e2e の手順書は対象外のため作成しない（性能・セキュリティ要件なし、拡張機能は無効、E2E は本課題で追加しない）
+**Notes**: PostgreSQL と cognito-local は到達可能だが BE・FE は未起動。psql がなく DB の中身は確認していない。seed.sql は既存データを削除するため、ユーザーの判断で実行してもらう。
+
+---
+
+## Build and Test - 変更依頼への対応
+**Timestamp**: 2026-12-21T08:54:07Z
+**User Input**: "Request Changes。build-instructions.md・unit-test-instructions.md・integration-test-instructions.md のコマンドは、どれもリポジトリのルートから実行する前提だと分かるように書き直して。integration-test-instructions.md の確認用データ4件目は、1件目と同じリソースで時間が重なっているので、重ならない形に直して。"
+**AI Response**: "(1) 3 つの手順書に『コマンドはすべてリポジトリのルート（/workspace）から実行する』と明記し、コマンドを (cd backend && ./gradlew ...)、pnpm --dir frontend ...（tsc は pnpm --dir frontend exec tsc --noEmit）に書き直した。ルートからの実行で gradle テスト、tsc、vitest、lint、peers check が動くことを確認済み。bootRun と dev は別ターミナルで、いずれもルートから。(2) 確認用データの 4 件目は、1 件目（社用車A、5/31 22:00〜6/1 02:00）と同一リソースで重なっていた（誤り）。4 件目をプロジェクターA（seed の予約は 6/2 10:00〜12:00 で重ならない）に移し、時間は 5/31 22:00〜6/1 00:00 のまま（期間の開始に隣接）。期待値は、社用車A 3 件・5.0 時間、プロジェクターA は seed の 1 件・2.0 時間のまま（隣接の 4 件目は数えない）。シナリオ 3 の期待結果も合わせて修正。build-and-test-summary.md は変更なし（コマンドの記述が名称のみのため）。"
 **Context**: CONSTRUCTION - Build and Test、承認待ち
 
 ---
 
-## Build and Test - 承認前の画面確認の依頼
-**Timestamp**: 2026-12-11T12:50:00Z
-**User Input**: "画面確認をしてから承認する。起動手順を教えて（docker compose は使わず、STEP-03 と同じく bootRun と pnpm dev で）。\nあわせて、main 側の Checkstyle 警告 2 件はどのファイルの何の警告か、ResourceSpecifications.java が含まれていないかも教えて。"
-**AI Response**: "起動手順（`./gradlew bootRun` / `pnpm dev`、DB・cognito-local は devcontainer で起動済み）と確認シナリオを提示。Checkstyle main 警告 2 件はいずれも `ReservationRepository.java`（32・44 行目の MethodName）で、`ResourceSpecifications.java` は 0 件と回答。先の報告の『警告 1 件』は誤りで 2 件に訂正（summary.md も修正）。また『サービス未起動』は誤りで、postgres・cognito-local は起動済み、未起動はバックエンド・フロントエンドのプロセスのみと訂正。Build and Test の承認は保留（ユーザーの画面確認待ち）。"
-**Context**: CONSTRUCTION - Build and Test、承認保留
+## Build and Test - 画面確認の結果と承認
+**Timestamp**: 2026-12-21T09:15:59Z
+**User Input**: "画面確認 シナリオ1〜11 すべてOK。確認用データは削除し、無効にしたリソースは元に戻した。結果を build-and-test-summary.md に記録して、Approve & Continue。"
+**AI Response**: "build-and-test-summary.md に画面の手動確認の結果（シナリオ 1〜11 すべて OK、確認者は学習者、確認用データ削除・無効にしたリソースを復元との報告）を記録。自動テストでは確かめていなかった 4 項目（PostgreSQL での JPQL、棒グラフの描画、画面側の 403、不正な期間の URL）はシナリオで確認できた。この確認は学習者の報告に基づく（AI は画面を操作していない）。Build and Test を承認と解釈し完了。Operations（CI 相当）へ。コミット・push・PR は学習者の指示があるまで行わない（push は学習者が行う）。"
+**Context**: CONSTRUCTION - Build and Test 完了 → OPERATIONS
 
 ---
 
-## Build and Test - 画面確認で見つかった既存挙動の記録
-**Timestamp**: 2026-12-11T13:30:00Z
-**User Input**: "画面確認で「リセット」を押すと、URL の条件は消えて全件に戻るが、\nキーワード・開始日時・終了日時の入力欄に値が残ったままになった。\n開始日時・終了日時でも起きるので既存の挙動だと思う。\nベースのコミットと比べてリセット処理と日時欄を変更していないことを確認して、\n修正はせず、スコープ外の既知の挙動として記録して（PR にも書けるように）。"
-**AI Response**: "ベース（main = b0091abe、ブランチ上のコミット 0 件）と `ResourceFilterForm.tsx` を比較し、`handleReset` と開始日時・終了日時の入力欄が未変更であることを確認（差分は defaultKeyword・キーワード欄・keyword 送信処理・グリッド列数のみ）。修正はせず、`Docs/spec/aidlc-docs/construction/keyword-search/known-behaviors.md` に KB-01 として記録し、PR 本文の文面案を添えた。原因は『未制御入力の defaultValue が再マウントされない』というコード上の推定で、実機での切り分けは未実施。カテゴリ欄は未確認。Build and Test の承認は引き続き保留。"
-**Context**: CONSTRUCTION - Build and Test、承認保留。コードの変更なし
+## Operations - コミット（/commit-push）
+**Timestamp**: 2026-12-21T09:57:09Z
+**User Input**: "ブランチ=現在のブランチのまま / 分割案=この案でよい / AI-DLC 記録=削除を別コミットにし、残りはマージ直前 / push=コミットのみ、push は自分でする"
+**AI Response**: "feature/CHS-aoki-kazuhiko/28-usage-statistics に 4 コミットを作成（各本文の末尾、Co-Authored-By の前に Refs #28）。79d830c6 docs(spec)、449b7f8b feat(backend)、a1196f37 feat(frontend)、ecc7afcb chore(aidlc)（STEP-04 専用の設計成果物 3 件の削除）。push はしていない（学習者が行う）。PR も未作成。Docs/spec 配下の AI-DLC 記録（state・audit・設計成果物）は未コミットで、レビュー後・マージ直前にまとめてコミットする。"
+**Context**: OPERATIONS - コミット完了、push・PR 待ち
+
+---
+## Operations - PR 作成（/create-pr）
+**Timestamp**: 2026-12-21T10:06:13Z（GitHub の PR 作成時刻）
+**User Input**: "任意メモの1行目（AI-DLC なしとの比較）は削除して。それ以外はこの内容で gh pr create して。動作確認結果とセルフレビューは、作成後に GitHub で自分で書く。"
+**AI Response**: "PR #228 を作成（head: feature/CHS-aoki-kazuhiko/28-usage-statistics、base: learner/CHS-aoki-kazuhiko/main、通常の PR）。動作確認結果とセルフレビューは空欄のまま学習者が記入。"
+**Context**: OPERATIONS - PR 作成。上の「コミット」エントリ時点では PR 未作成だった。作成時刻は gh pr view の createdAt による。
 
 ---
 
-## Build and Test - KB-01 の範囲にカテゴリ欄を追記
-**Timestamp**: 2026-12-11T13:50:00Z
-**User Input**: "カテゴリ欄も確認した。「会議室」＋キーワードで絞り込んでから「リセット」を押すと、\n一覧は全件に戻るが、カテゴリ欄も「会議室」のまま残った。KB-01 の範囲に追記して。"
-**AI Response**: "`known-behaviors.md` の KB-01 に、カテゴリ欄でも同現象が発生することを追記（現象・範囲・原因の推定・PR 文面案）。カテゴリの `<Select>` が `main` と同一であることを確認。コード変更なし。Build and Test の承認は引き続き保留。"
-**Context**: CONSTRUCTION - Build and Test、承認保留
+## Operations - AI レビューの指摘への対応（ラウンド 1 の NG）
+**Timestamp**: 2026-12-25T02:50:27Z（コミット 30c4f796 の時刻）
+**User Input**: "PR #228 の AI レビュー（観点2、ラウンド1）が NG だった。指摘に対応して。(1) page.tsx の期間の決定を純関数に切り出し、両方ある／片方だけ／両方なし のテストを追加 (2) 400 ならメッセージ、400 以外は投げ直す処理を、Server Action を引数で受け取る関数に切り出してテスト (3) UsageCharts のグラフ用データの組み立てを純関数に切り出し、件数と時間（分→時間）の対応をテスト。追加したテストは、元の実装を壊すと失敗することを確かめて。lint・format・test・build を通してから 1 コミットにして。push は自分でやる。"
+**AI Response**: "resolvePeriod・loadUsage・buildChartRows を切り出し、テストを追加（FE 121 件成功）。実装を 5 通りに壊して、対応するテストが失敗することを確認。lint・format:check・tsc・build 成功。続けて、/admin/statistics の First Load JS が 243 kB から 256 kB に増え、api-client がクライアントのバンドルに入っていたため、loadUsage を statistics-server.ts に分けた（243 kB に戻り、統計画面から ApiClientError のチャンクが外れたことを確認）。学習者の指示で、コミット（amend）にまとめ、本文に分離の理由を一行追加。30c4f796（refactor(frontend)）。push は学習者が行う。"
+**Context**: OPERATIONS - レビュー対応。ラウンド 2 の内容はこの記録に残っていない（学習者の報告は総合判定のみ）
 
 ---
 
-## Build and Test - 承認
-**Timestamp**: 2026-12-11T14:10:00Z
-**User Input**: "画面確認が完了した。リセットの件（KB-01）以外は問題なし。Approve & Continue で進めて。"
-**AI Response**: "Build and Test を承認（Approve & Continue）と解釈。画面確認は学習者が実施済み（KB-01 以外は問題なし。KB-01 はスコープ外の既知の挙動として記録済み）。Build and Test 完了。Operations（BookFlow では CI 品質ゲート相当）へ進み、計画 Step 15 のコミット分割を `/commit-push` で確認する。"
-**Context**: CONSTRUCTION - Build and Test 承認 → OPERATIONS
-
----
-
-## Operations - コミット（計画 Step 15）
-**Timestamp**: 2026-12-11T14:30:00Z
-**User Input**: "ブランチ=現在のブランチのまま / 分割案=この 3 コミットで実行 / AI-DLC 記録=4 つ目のコミットに分ける / push=push しない。各コミットメッセージの本文の最後（Co-Authored-By の行の前）に Refs #23 を入れて。4 つ目の chore(aidlc) のコミットにも入れて。"
-**AI Response**: "`/commit-push` で 4 コミットを作成（仕様書 → バックエンド → フロントエンド → AI-DLC 記録）。全コミットの本文末尾に `Refs #23` を付与。push はしない。計画 Step 15 完了。"
-**Context**: OPERATIONS - コミット。次は `/create-pr`（push は未実施）
-
----
-
-## Operations - PR 作成
-**Timestamp**: 2026-12-11T15:30:00Z
-**User Input**: "この本文で PR を作成して。動作確認結果・セルフレビュー・STEP-03 との比較の振り返りは、作成後に GitHub 上で自分で追記する。"
-**AI Response**: "`gh pr create` で PR #219 を作成（base: learner/CHS-aoki-kazuhiko/main、head: feature/CHS-aoki-kazuhiko/23-resource-list-filter-aidlc、Draft ではない）。初回は GitHub API の 504 で失敗したため、未作成であることを REST API で確認してから再試行した。動作確認結果・セルフレビュー・STEP-03 との比較の振り返りは学習者が GitHub 上で追記する。"
-**Context**: OPERATIONS - PR 作成。次は `@claude pr-review`、理解度チェックへの回答、トランクへのセルフマージ
-
----
-
-## Operations - AI レビュー観点2 の指摘への対応（コンポーネントテストの追加）
-**Timestamp**: 2026-12-11T16:00:00Z
-**User Input**: "PR #219 の AI レビュー 観点2 が NG だった。ResourceFilterForm のコンポーネントテストがないという指摘。\nfrontend/vitest.config.ts の jsdom と @testing-library/react / user-event を使って、ResourceFilterForm のテストを追加して（依存の追加はしない）。\nnext/navigation の useRouter はモックにして、router.push に渡る URL で次の 3 点を検証すること。\n1. キーワードを入れて送信すると keyword が付く\n2. 空白のみ（半角スペース・全角スペース）で送信すると keyword が付かない\n3. defaultKeyword が入力欄の初期値になる\n追加したら pnpm lint / format:check / test を実行し、\nわざと 53 行目（params.set(\"keyword\", ...)）を外すとテストが失敗することも確認して、元に戻して。\nコミットは test(frontend) で Refs #23 を付けて。push は自分でする。"
-**AI Response**: "`frontend/tests/unit/app/resources/ResourceFilterForm.test.tsx`（10 件）を追加。lint / format:check 成功、pnpm test 92 件成功。53 行目を外すと 3 件が失敗、`.trim()` を外すと空白関連の 5 件が失敗することを確認し、いずれも元に戻した（ResourceFilterForm.tsx は HEAD と同一）。`test(frontend)` として Refs #23 付きでコミット。push はしない。`Docs/spec/aidlc-audit.md` への本追記は未コミット。"
-**Context**: OPERATIONS - PR #219 のレビュー対応。この PR の指摘（観点2: コンポーネントテスト不足）は、Build and Test 時点で『FE の画面は自動テストなし。手動確認』と記録していた既知の穴だった
-
----
-
-## Operations - AI レビュー結果（総合判定「完了」）
-**Timestamp**: 2026-12-11T17:00:00Z
-**User Input**: "PR #219 の AI レビューで総合判定「完了」になった（観点1・2 OK、観点3 全問正解）。\n作業記録の追記分（aidlc-audit.md など）に今回のレビュー結果も記録して、chore(aidlc) でコミットして（Refs #23 付き）。push は自分でする。"
-**AI Response**: "PR #219 の AI レビュー結果を記録。観点1（要求整合性）OK、観点2（実装と非機能部分の整合性）OK（1 回目は NG：ResourceFilterForm のコンポーネントテスト不足 → `be9318dd` で対応済み）、観点3（理解度チェック）全問正解。総合判定は「完了」。`aidlc-state.md` の Operations を完了に更新し、レビュー対応までの追記分と合わせて `chore(aidlc)`（Refs #23）でコミットする。push は学習者が行う。マージは学習者が自分のトランクブランチ（`learner/CHS-aoki-kazuhiko/main`）へ行い、Issue #23 はクローズしない。"
-**Context**: OPERATIONS 完了。AI-DLC ワークフロー（INCEPTION → CONSTRUCTION → OPERATIONS）の全ステージ完了
+## Operations - AI レビューの総合判定「完了」
+**Timestamp**: 2026-12-25T05:00:00Z
+**User Input**: "PR #228 の AI レビューが総合判定「完了」になった（ラウンド 3。観点1・2 OK、観点3 全問正解、CI green）。監査ログにレビュー結果を記録してから、Docs/spec/ 配下の AI-DLC の記録を Refs #28 付きで 1 コミットにして。push は自分でやる。"
+**AI Response**: "レビュー結果を記録（学習者の報告に基づく。AI は GitHub 上のレビューコメントと CI の結果を確認していない）。総合判定は「完了」、ラウンド 3、観点1・2 OK、観点3 全問正解、CI green。aidlc-state.md を完了に更新し、Docs/spec/ 配下の AI-DLC の記録を 1 コミットにまとめる（Refs #28）。push とマージは学習者が行う。Issue #28 はクローズしない。"
+**Context**: OPERATIONS 完了。STEP-05 の完了条件（総合判定「完了」）を満たした
 
 ---

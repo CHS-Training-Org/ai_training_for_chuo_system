@@ -1,26 +1,31 @@
 # Code Structure
 
 ## Build System
-- **Type**: Gradle (Kotlin DSL)、Spotless + Checkstyle / pnpm（oxlint・oxfmt）
+- Gradle（Kotlin DSL）+ Spotless + Checkstyle / pnpm（oxlint・oxfmt）
 
-## Existing Files Inventory（本課題の変更候補）
-- `backend/src/main/java/com/example/bookflow/presentation/ResourceController.java` - `list` が `category`/`from`/`to`/`pageable` を受ける
-- `backend/src/main/java/com/example/bookflow/application/ResourceService.java` - `list` / `listPaginated` / `listWithAvailabilityFilter` / `fetchAllCandidates`
-- `backend/src/main/java/com/example/bookflow/domain/ResourceRepository.java` - 派生クエリのみ。検索用クエリは無い
-- `backend/src/main/java/com/example/bookflow/domain/Resource.java` - `name`（VARCHAR 100）、`description`（TEXT, null 可）
-- `backend/src/test/java/com/example/bookflow/application/ResourceServiceTest.java` - `list_*` テスト 4 件
-- `backend/src/test/java/com/example/bookflow/presentation/ResourceControllerTest.java` - 一覧のコントローラテスト
-- `frontend/src/app/(authenticated)/resources/ResourceFilterForm.tsx` - category/from/to の 3 入力。`FormData` → `URLSearchParams` → `router.push`
-- `frontend/src/app/(authenticated)/resources/page.tsx` - `SearchParams` 型（category/from/to/page）。`listResourcesAction` に渡す
-- `frontend/src/server/actions/resources.ts` - `listResourcesAction`（`ListResourcesParams` → クエリ文字列）
-- `frontend/tests/unit/server/actions/resources.test.ts` - `listResourcesAction` のテスト
-- `docs-next/docs/spec/api-spec.md` §`GET /api/resources`、`screen-spec.md` §`/resources`
+## Existing Files Inventory（本課題の参照・変更候補）
+- `backend/src/main/java/com/example/bookflow/domain/Reservation.java` - `resource`（ManyToOne）、`startAt`・`endAt`（LocalDateTime）、`status`
+- `backend/src/main/java/com/example/bookflow/domain/ReservationStatus.java` - DRAFT / PENDING / APPROVED / REJECTED / CANCELLED
+- `backend/src/main/java/com/example/bookflow/domain/ReservationRepository.java` - 集計クエリの追加先の候補
+- `backend/src/main/java/com/example/bookflow/presentation/UserController.java` - ADMIN 限定 API の既存パターン（`@PreAuthorize`）
+- `backend/src/main/java/com/example/bookflow/presentation/ResourceController.java` - `from`/`to` の同時指定検証の既存パターン（`ValidationException` → 400）
+- `backend/src/main/java/com/example/bookflow/infrastructure/config/OpenApiConfig.java` - Springdoc 設定
+- `backend/src/test/java/com/example/bookflow/support/BaseControllerTest.java` - Controller 結合テストの基底（`@SpringBootTest` + test プロファイル、`@WithMockAdmin` / `@WithMockMember` / `@WithMockApprover`）
+- `frontend/src/app/(authenticated)/page.tsx` - ダッシュボード（全ロール）
+- `frontend/src/app/(authenticated)/admin/layout.tsx` - ADMIN ガード
+- `frontend/src/components/layout/nav-items.ts` - サイドナビ（`tests/unit/layout/nav-items.test.ts` あり）
+- `frontend/src/lib/api-client.ts` - `get` / `getPaginated` / `getArray`（Zod でレスポンス検証）
+- `frontend/src/lib/types/api.ts` - レスポンスの Zod スキーマ
+- `frontend/src/server/actions/users.ts` - ADMIN 限定 Action の既存パターン
+- `docs-next/docs/spec/requirements.md` - 主要ユースケース一覧（UC-01〜08）、学習者拡張、API 権限マトリクス、画面アクセス権限
+- `docs-next/docs/spec/api-spec.md`、`screen-spec.md`、`spec/index.md`
 
 ## Design Patterns
-### 派生クエリ + Java 側フィルタ
-- **Location**: ResourceRepository / ResourceService
-- **Purpose**: 空き確認を DB ではなく Java 側で判定するため全件取得が必要
-- **Implementation**: `from`/`to` 指定時のみ全件取得 → 手動ページング
+### ADMIN 限定 API
+- **Implementation**: Controller のメソッドに `@PreAuthorize("hasRole('ADMIN')")`。FE は `/admin/*` 配下に置けば `AdminLayout` のガードが効く
+### Server Component + Server Action
+- **Implementation**: ページは Server Component でデータを取得し、操作のあるフォームだけ Client Component にする（例：`resources/page.tsx` + `ResourceFilterForm`）
 
 ## Critical Dependencies
-- Spring Data JPA（派生クエリ・`@Query`・`Specification` が使える）
+- Spring Data JPA / Hibernate（JPQL の集計、`@Query`）
+- グラフ描画ライブラリは**未導入**（`frontend/package.json` の dependencies に無い）
