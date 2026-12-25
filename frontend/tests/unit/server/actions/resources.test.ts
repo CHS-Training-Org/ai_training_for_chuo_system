@@ -52,6 +52,19 @@ describe("listResourcesAction", () => {
     expect(result.content).toHaveLength(1);
   });
 
+  it("正常時: keyword をクエリパラメータとして送る", async () => {
+    let requested: string | null = null;
+    server.use(
+      http.get("/api/backend/resources", ({ request }) => {
+        requested = new URL(request.url).searchParams.get("keyword");
+        return HttpResponse.json({ code: "STOP", message: "確認のみ" }, { status: 400 });
+      }),
+    );
+
+    await expect(listResourcesAction({ keyword: "会議" })).rejects.toThrow();
+    expect(requested).toBe("会議");
+  });
+
   it("401 時: ApiClientError をスローする", async () => {
     server.use(
       http.get("/api/backend/resources", () => {

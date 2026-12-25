@@ -198,6 +198,118 @@ class ResourceControllerTest extends BaseControllerTest {
   }
 
   // ---------------------------------------------------------------------------
+  // GET /api/resources?keyword — キーワード検索
+  // ---------------------------------------------------------------------------
+
+  @Test
+  @WithMockMember
+  void list_keywordMatchingName_returnsResource() throws Exception {
+    expectKeywordResult("会議", true);
+  }
+
+  @Test
+  @WithMockMember
+  void list_keywordMatchingDescriptionIgnoringCase_returnsResource() throws Exception {
+    setDescription("Projector 50%_OFF");
+    expectKeywordResult("pROJECTOR", true);
+  }
+
+  @Test
+  @WithMockMember
+  void list_keywordMatchingNothing_returnsEmpty() throws Exception {
+    mockMvc
+        .perform(get("/api/resources").param("keyword", "存在しない語"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.content").isEmpty())
+        .andExpect(jsonPath("$.totalElements").value(0));
+  }
+
+  @Test
+  @WithMockMember
+  void list_keywordWithSurroundingFullWidthSpaces_isStripped() throws Exception {
+    expectKeywordResult("\u3000会議室 ", true);
+  }
+
+  @Test
+  @WithMockMember
+  void list_blankKeyword_isIgnored() throws Exception {
+    expectKeywordResult("\u3000 ", true);
+  }
+
+  @Test
+  @WithMockMember
+  void list_likeSpecialCharacters_areTreatedLiterally() throws Exception {
+    // ワイルドカード扱いなら「第1会議室」に一致してしまう
+    expectKeywordResult("%", false);
+    expectKeywordResult("_", false);
+    setDescription("Projector 50%_OFF");
+    expectKeywordResult("50%_off", true);
+  }
+
+  @Test
+  @WithMockMember
+  void list_keywordAndCategory_areCombinedWithAnd() throws Exception {
+    mockMvc
+        .perform(get("/api/resources").param("keyword", "会議").param("category", "EQUIPMENT"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.content").isEmpty());
+  }
+
+  @Test
+  @WithMockMember
+  void list_keywordAndTimeRange_areCombinedWithAnd() throws Exception {
+    // キーワードに一致しても、予約と重複する時間帯では除外される
+    mockMvc
+        .perform(
+            get("/api/resources")
+                .param("keyword", "会議")
+                .param("from", "2025-06-02T09:00:00")
+                .param("to", "2025-06-02T11:00:00"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.content").isEmpty());
+    // 時間帯が空いていても、キーワードに一致しなければ除外される
+    mockMvc
+        .perform(
+            get("/api/resources")
+                .param("keyword", "存在しない語")
+                .param("from", "2025-06-02T13:00:00")
+                .param("to", "2025-06-02T14:00:00"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.content").isEmpty());
+  }
+
+  @Test
+  @WithMockMember
+  void list_memberKeywordMatchingInactive_doesNotReturnIt() throws Exception {
+    mockMvc
+        .perform(get("/api/resources").param("keyword", "旧備品"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.content").isEmpty());
+  }
+
+  @Test
+  @WithMockAdmin
+  void list_adminKeywordMatchingInactive_returnsIt() throws Exception {
+    mockMvc
+        .perform(get("/api/resources").param("keyword", "旧備品"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.content[?(@.id == '" + INACTIVE_RESOURCE_ID + "')]").exists())
+        .andExpect(jsonPath("$.totalElements").value(1));
+  }
+
+  private void setDescription(String description) {
+    jdbcTemplate.update(
+        "UPDATE resources SET description = ? WHERE id = ?", description, ACTIVE_RESOURCE_ID);
+  }
+
+  private void expectKeywordResult(String keyword, boolean found) throws Exception {
+    var result =
+        mockMvc.perform(get("/api/resources").param("keyword", keyword)).andExpect(status().isOk());
+    var active = jsonPath("$.content[?(@.id == '" + ACTIVE_RESOURCE_ID + "')]");
+    result.andExpect(found ? active.exists() : active.doesNotExist());
+  }
+
+  // ---------------------------------------------------------------------------
   // POST /api/resources — 登録
   // ---------------------------------------------------------------------------
 
