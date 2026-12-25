@@ -17,9 +17,11 @@ timestamp: 2026-08-29
 
 ## Project Information
 
-- **Project Type**: [Greenfield/Brownfield]
-- **Start Date**: [ISO 8601 timestamp]
-- **Current Stage**: [INCEPTION - Workspace Detection]
+- **Project Type**: Brownfield
+- **Start Date**: 2026-12-25T20:09:42+09:00
+- **Current Stage**: CONSTRUCTION - 仕様書の更新
+- **Target Branch**: feature/CHS-SHIMMURA-MITSURU/23-resource-list-filter-aidlc
+- **Target Enhancement Sheet**: docs-next/docs/spec/enhancements/beginner/resource-list-filter.md
 - **Workspace Root**: /workspace
 
 ## Code Location Rules
@@ -32,30 +34,32 @@ timestamp: 2026-08-29
 
 | Extension | Enabled | Decided At |
 |---|---|---|
-| Security Baseline | — | — |
-| Resiliency Baseline | — | — |
-| Property-Based Testing | — | — |
+| Security Baseline | No | Requirements Analysis |
+| Resiliency Baseline | No | Requirements Analysis |
+| Property-Based Testing | Partial（PBT-02・03・07・08・09 を必須、他は助言） | Requirements Analysis |
 
 ## Stage Progress
 
 ### INCEPTION PHASE
 
-- [ ] Workspace Detection
-- [ ] Reverse Engineering（Brownfield の場合）
-- [ ] Requirements Analysis
-- [ ] User Stories（条件付き）
-- [ ] Workflow Planning
-- [ ] Application Design（条件付き）
-- [ ] Units Generation（条件付き）
+- [x] Workspace Detection
+- [x] Reverse Engineering（Brownfield の場合）- 2026-12-25 完了（承認済み）。成果物：`Docs/spec/aidlc-docs/inception/reverse-
+engineering/`
+- [x] Requirements Analysis - 2026-12-25 完了（承認済み）。成果物：`Docs/spec/aidlc-docs/inception/requirements/requirements.md`
+- [ ] User Stories（条件付き）- SKIP
+- [x] Workflow Planning - 2026-12-25 完了（承認済み。修正反映後）。成果物：`Docs/spec/aidlc-docs/inception/plans/execution-plan.md`
+- [ ] Application Design（条件付き）- SKIP
+- [ ] Units Generation（条件付き）- SKIP
 
 ### CONSTRUCTION PHASE
 
-- [ ] Functional Design（条件付き、ユニット別）
-- [ ] NFR Requirements（条件付き、ユニット別）
-- [ ] NFR Design（条件付き、ユニット別）
-- [ ] Infrastructure Design（条件付き、ユニット別）
-- [ ] Code Generation（必須、ユニット別）
-- [ ] Build and Test（必須）
+- [x] Functional Design（条件付き、ユニット別）- 2026-12-25 完了（承認済み）。成果物：`Docs/spec/aidlc-docs/construction/resource-keyword-search/functional-design/`
+- [x] NFR Requirements（条件付き、ユニット別）- 2026-12-25 完了（承認済み）。成果物：`Docs/spec/aidlc-docs/construction/resource-keyword-search/nfr-requirements/`
+- [x] NFR Design（条件付き、ユニット別）- 2026-12-25 完了（承認済み）。成果物：`Docs/spec/aidlc-docs/construction/resource-keyword-search/nfr-design/`
+- [ ] Infrastructure Design（条件付き、ユニット別）- SKIP
+- [x] 仕様書の更新（`/update-spec`、Code Generation の前）- 2026-12-25 完了（承認済み）。更新：`docs-next/docs/spec/api-spec.md`、`docs-next/docs/spec/screen-spec.md`
+- [ ] Code Generation（必須、ユニット別）- EXECUTE
+- [ ] Build and Test（必須）- EXECUTE
 
 ### OPERATIONS PHASE
 
@@ -63,7 +67,12 @@ timestamp: 2026-08-29
 
 ## Current Status
 
-- **Lifecycle Phase**: [INCEPTION/CONSTRUCTION/OPERATIONS]
-- **Current Stage**: [Stage Name]
-- **Next Stage**: [Next stage to execute]
-- **Status**: [In Progress/Complete/Waiting for Approval]
+- **Lifecycle Phase**: CONSTRUCTION
+- **Current Stage**: 仕様書の更新 完了（承認済み）。中断中
+- **Next Stage**: Code Generation（計画の作成と承認から）
+- **Status**: Paused（中断。再開は `/aidlc` を起動し、「前回の続きから」を選ぶ）
+- **Resume Notes**（2026-12-25 中断時点）:
+  - 次にやること: Code Generation の Part 1（実装計画の作成と承認）。実装はまだ始めていない。
+  - 計画の前に確認すること: Spring Data JPA 4.0 の `Specification` の API、`@Property(seed = ...)` による再現の書き方、テスト用ユーティリティ（ジェネレーター）の置き場所（既存のテストのパッケージ構成の確認）。
+  - 読み込む成果物: `Docs/spec/aidlc-docs/` の `inception/`（RE、要件、実行計画）と `construction/resource-keyword-search/`（Functional Design、NFR Requirements、NFR Design）、更新済みの `api-spec.md` と `screen-spec.md`。
+  - 未確認のまま残っているもの: ドキュメントサイトのビルド（docs コンテナが `npm ci` の失敗で再起動を繰り返していた）、jqwik と既存の `@SpringBootTest` の共存（実際のビルドでの確認）。
