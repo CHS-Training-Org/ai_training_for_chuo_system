@@ -1,6 +1,5 @@
-import { ApiClientError } from "@/lib/api-client";
-import { currentMonthRangeTokyo } from "@/lib/statistics";
-import type { ResourceUsageResponse } from "@/lib/types/api";
+import { resolvePeriod } from "@/lib/statistics";
+import { loadUsage } from "@/lib/statistics-server";
 import { getResourceUsageAction } from "@/server/actions/statistics";
 import { StatisticsPeriodForm } from "./StatisticsPeriodForm";
 import { UsageCharts } from "./UsageCharts";
@@ -24,22 +23,8 @@ export default async function AdminStatisticsPage({
   searchParams: Promise<SearchParams>;
 }) {
   const params = await searchParams;
-  const period =
-    params.from && params.to
-      ? { from: params.from, to: params.to }
-      : currentMonthRangeTokyo(new Date());
-
-  let usage: ResourceUsageResponse[] | null = null;
-  let errorMessage: string | null = null;
-  try {
-    usage = await getResourceUsageAction(period.from, period.to);
-  } catch (e) {
-    if (e instanceof ApiClientError && e.status === 400) {
-      errorMessage = "期間が正しくありません。開始日時と終了日時を入力し直してください。";
-    } else {
-      throw e;
-    }
-  }
+  const period = resolvePeriod(params, new Date());
+  const { usage, errorMessage } = await loadUsage(getResourceUsageAction, period);
 
   return (
     <div className="space-y-6">

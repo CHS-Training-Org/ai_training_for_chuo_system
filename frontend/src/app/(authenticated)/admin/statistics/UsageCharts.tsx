@@ -2,7 +2,7 @@
 
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { minutesToHours } from "@/lib/statistics";
+import { buildChartRows, type ChartRow } from "@/lib/statistics";
 import type { ResourceUsageResponse } from "@/lib/types/api";
 
 interface UsageChartsProps {
@@ -12,11 +12,6 @@ interface UsageChartsProps {
 /** 1 本の棒あたりの高さ（px）。リソース数に応じてグラフの高さを決める。 */
 const ROW_HEIGHT = 36;
 const CHART_PADDING = 48;
-
-interface ChartRow {
-  name: string;
-  value: number;
-}
 
 function UsageBarChart({
   title,
@@ -58,11 +53,7 @@ function UsageBarChart({
  * 件数と合計時間は単位が違うため、グラフを 2 つ並べる。並び順は API の順のまま。
  */
 export function UsageCharts({ data }: UsageChartsProps) {
-  const countRows = data.map((d) => ({ name: d.resourceName, value: d.reservationCount }));
-  const hourRows = data.map((d) => ({
-    name: d.resourceName,
-    value: Number(minutesToHours(d.totalMinutes)),
-  }));
+  const { countRows, hourRows } = buildChartRows(data);
 
   return (
     <div className="grid gap-4 lg:grid-cols-2">
