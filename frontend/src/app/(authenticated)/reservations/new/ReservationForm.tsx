@@ -8,7 +8,6 @@ import { z } from "zod";
 import { CreateReservationSchema } from "@/lib/schemas/reservation";
 import { createReservationAction } from "@/server/actions/reservations";
 import type { ResourceResponse } from "@/lib/types/api";
-import { ApiClientError } from "@/lib/api-client";
 import { Button } from "@/components/ui/button";
 import {
   Form,
@@ -62,17 +61,11 @@ export function ReservationForm({
   const handleSubmit = (values: FormValues) => {
     setConflictError(null);
     startTransition(async () => {
-      try {
-        await createReservationAction(values);
+      const result = await createReservationAction(values);
+      if (result.ok) {
         router.push("/reservations");
-      } catch (err) {
-        if (err instanceof ApiClientError && err.code === "RESERVATION_CONFLICT") {
-          setConflictError(
-            "指定した時間帯は既に予約が入っています。別の時間帯を選択してください。",
-          );
-        } else {
-          throw err;
-        }
+      } else {
+        setConflictError("指定した時間帯は既に予約が入っています。別の時間帯を選択してください。");
       }
     });
   };

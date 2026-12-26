@@ -1,6 +1,6 @@
 "use server";
 
-import { createApiClient } from "@/lib/api-client";
+import { ApiClientError, createApiClient } from "@/lib/api-client";
 import { ReservationResponseSchema, type ReservationResponse } from "@/lib/types/api";
 import { getAccessToken } from "@/lib/session";
 import type { CreateReservationInput, UpdateReservationInput } from "@/lib/schemas/reservation";
@@ -57,22 +57,38 @@ export async function getReservationAction(id: string): Promise<ReservationRespo
   return client.get(`/reservations/${id}`, ReservationResponseSchema);
 }
 
+/** 予約申請の結果。重複は例外ではなく戻り値で返す（下の createReservationAction を参照） */
+export type CreateReservationResult =
+  | { ok: true; reservation: ReservationResponse }
+  | { ok: false; code: "RESERVATION_CONFLICT" };
+
 /**
  * 予約を申請する（201 Created）。
  *
  * {@code requires_approval=false} → 即 APPROVED、{@code true} → PENDING。
- * 重複時は ApiClientError(code='RESERVATION_CONFLICT', status=409) をスロー。
+ * 重複時（409 RESERVATION_CONFLICT）は `{ ok: false, code: "RESERVATION_CONFLICT" }` を返す。
+ * Server Action が投げたエラーは、ブラウザ側では `ApiClientError` ではなく素の `Error`
+ * になる（`instanceof` が成り立たず、コードも失われる）ため、画面で見分けが要る重複は戻り値にする。
+ * それ以外のエラーは、これまでどおりスローする。
  */
 export async function createReservationAction(
   input: CreateReservationInput,
-): Promise<ReservationResponse> {
+): Promise<CreateReservationResult> {
   const client = createApiClient(getAccessToken);
   const body = {
     ...input,
     startAt: toIsoWithSeconds(input.startAt),
     endAt: toIsoWithSeconds(input.endAt),
   };
-  return client.post("/reservations", body, ReservationResponseSchema);
+  try {
+    const reservation = await client.post("/reservations", body, ReservationResponseSchema);
+    return { ok: true, reservation };
+  } catch (err) {
+    if (err instanceof ApiClientError && err.code === "RESERVATION_CONFLICT") {
+      return { ok: false, code: "RESERVATION_CONFLICT" };
+    }
+    throw err;
+  }
 }
 
 /**

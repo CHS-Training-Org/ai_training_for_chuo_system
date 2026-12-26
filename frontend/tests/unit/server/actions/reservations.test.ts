@@ -108,8 +108,10 @@ describe("createReservationAction", () => {
       attendeesCount: 5,
     });
 
-    expect(result.id).toBeDefined();
-    expect(result.purpose).toBe("週次ミーティング");
+    expect(result.ok).toBe(true);
+    if (!result.ok) throw new Error("申請に失敗した");
+    expect(result.reservation.id).toBeDefined();
+    expect(result.reservation.purpose).toBe("週次ミーティング");
   });
 
   it("datetime-local 形式（16文字）でも送信できる", async () => {
@@ -120,10 +122,10 @@ describe("createReservationAction", () => {
       purpose: "テスト",
     });
 
-    expect(result.id).toBeDefined();
+    expect(result.ok).toBe(true);
   });
 
-  it("409 時（重複予約）: ApiClientError をスローする", async () => {
+  it("409 時（重複予約）: 例外ではなく RESERVATION_CONFLICT を戻り値で返す", async () => {
     server.use(
       http.post("/api/backend/reservations", () => {
         return HttpResponse.json(
@@ -133,14 +135,14 @@ describe("createReservationAction", () => {
       }),
     );
 
-    await expect(
-      createReservationAction({
-        resourceId: MOCK_RESERVATION_RESPONSE.resourceId,
-        startAt: "2025-07-01T10:00:00",
-        endAt: "2025-07-01T12:00:00",
-        purpose: "テスト",
-      }),
-    ).rejects.toThrow();
+    const result = await createReservationAction({
+      resourceId: MOCK_RESERVATION_RESPONSE.resourceId,
+      startAt: "2025-07-01T10:00:00",
+      endAt: "2025-07-01T12:00:00",
+      purpose: "テスト",
+    });
+
+    expect(result).toEqual({ ok: false, code: "RESERVATION_CONFLICT" });
   });
 });
 

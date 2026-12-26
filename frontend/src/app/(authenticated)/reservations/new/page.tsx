@@ -17,8 +17,10 @@ export default async function ReservationNewPage({
   const sp = await searchParams;
   const defaultResourceId = sp.resourceId;
 
-  // 有効なリソース一覧を取得（フォームのセレクトに表示する）
+  // 有効なリソース一覧を取得（フォームのセレクトに表示する）。
+  // ADMIN には無効なリソースも返るため、画面仕様書の「有効リソース一覧」に合わせて絞り込む
   const resources = await listResourcesAction({ size: 100 });
+  const activeResources = resources.content.filter((r) => r.isActive);
 
   return (
     <div className="space-y-6 max-w-xl">
@@ -31,7 +33,7 @@ export default async function ReservationNewPage({
         <p className="text-sm text-muted-foreground">リソースの利用時間帯を申請します。</p>
       </div>
 
-      <ReservationForm resources={resources.content} defaultResourceId={defaultResourceId} />
+      <ReservationForm resources={activeResources} defaultResourceId={defaultResourceId} />
     </div>
   );
 }
