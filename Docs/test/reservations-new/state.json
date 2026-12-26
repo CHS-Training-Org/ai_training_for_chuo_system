@@ -23,9 +23,10 @@
       "confirmed_hash": "3b5df59195f21c47"
     },
     "code": {
-      "status": "ai_output",
-      "updated_at": "2026-12-26T07:54:23.861Z",
-      "confirmed_at": null
+      "status": "confirmed",
+      "updated_at": "2026-12-26T07:57:37.955Z",
+      "confirmed_at": "2026-12-26T07:57:37.955Z",
+      "confirmed_hash": "5a185e35c32235d3"
     }
   },
   "log": [
@@ -124,6 +125,13 @@
       "stage": "code",
       "action": "ai_output",
       "note": "差し戻しを反映：テストは変えず、実装を修正して流し直した（重複のメッセージ表示、ADMIN の選択肢の絞り込み）（パス 33 件、フェイル 0 件）"
+    },
+    {
+      "at": "2026-12-26T07:57:37.955Z",
+      "by": "learner",
+      "stage": "code",
+      "action": "confirm",
+      "note": ""
     }
   ]
 }
