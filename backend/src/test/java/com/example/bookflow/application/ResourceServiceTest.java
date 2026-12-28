@@ -2,9 +2,13 @@ package com.example.bookflow.application;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.anyCollection;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.lenient;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import com.example.bookflow.application.exception.ResourceNotFoundException;
@@ -201,7 +205,7 @@ class ResourceServiceTest {
       when(resourceRepository.findByIsActiveTrue(pageable))
           .thenReturn(new PageImpl<>(java.util.List.of(activeResource)));
 
-      Page<ResourceResponse> result = resourceService.list(null, null, null, false, pageable);
+      Page<ResourceResponse> result = resourceService.list(null, null, null, null, false, pageable);
 
       assertThat(result.getContent()).hasSize(1);
       assertThat(result.getContent().get(0).id()).isEqualTo(ACTIVE_ID);
@@ -212,7 +216,7 @@ class ResourceServiceTest {
       when(resourceRepository.findAll(pageable))
           .thenReturn(new PageImpl<>(java.util.List.of(activeResource, inactiveResource)));
 
-      Page<ResourceResponse> result = resourceService.list(null, null, null, true, pageable);
+      Page<ResourceResponse> result = resourceService.list(null, null, null, null, true, pageable);
 
       assertThat(result.getContent()).hasSize(2);
     }
@@ -235,7 +239,7 @@ class ResourceServiceTest {
       when(reservationRepository.findByResource_IdInAndStatusIn(anyCollection(), anyCollection()))
           .thenReturn(java.util.List.of(occupying));
 
-      Page<ResourceResponse> result = resourceService.list(null, from, to, false, pageable);
+      Page<ResourceResponse> result = resourceService.list(null, null, from, to, false, pageable);
 
       assertThat(result.getContent()).isEmpty();
     }
@@ -254,9 +258,150 @@ class ResourceServiceTest {
       when(reservationRepository.findByResource_IdInAndStatusIn(anyCollection(), anyCollection()))
           .thenReturn(java.util.List.of(adjacent));
 
-      Page<ResourceResponse> result = resourceService.list(null, from, to, false, pageable);
+      Page<ResourceResponse> result = resourceService.list(null, null, from, to, false, pageable);
 
       assertThat(result.getContent()).hasSize(1);
+    }
+  }
+
+  // ---------------------------------------------------------------------------
+  // list — キーワード検索
+  // ---------------------------------------------------------------------------
+
+  @Nested
+  class ListWithKeyword {
+
+    private static final UUID ROOM_ID = UUID.randomUUID();
+    private static final UUID EQUIPMENT_ID = UUID.randomUUID();
+    private final Pageable pageable = PageRequest.of(0, 20);
+
+    private Resource room;
+    private Resource equipment;
+
+    @BeforeEach
+    void setUp() {
+      room = makeResource(ROOM_ID, "第1会議室", ResourceCategory.ROOM, true);
+      equipment = makeResource(EQUIPMENT_ID, "会議用プロジェクター", ResourceCategory.EQUIPMENT, true);
+    }
+
+    @Test
+    void list_memberWithKeyword_searchesActiveOnlyWithLikePattern() {
+      when(resourceRepository.searchByKeyword(null, true, "%会議%", pageable))
+          .thenReturn(new PageImpl<>(java.util.List.of(room)));
+
+      Page<ResourceResponse> result = resourceService.list(null, "会議", null, null, false, pageable);
+
+      assertThat(result.getContent()).hasSize(1);
+      assertThat(result.getContent().get(0).id()).isEqualTo(ROOM_ID);
+    }
+
+    @Test
+    void list_adminWithKeywordAndCategory_searchesIncludingInactive() {
+      when(resourceRepository.searchByKeyword(ResourceCategory.ROOM, false, "%会議%", pageable))
+          .thenReturn(new PageImpl<>(java.util.List.of(room)));
+
+      Page<ResourceResponse> result =
+          resourceService.list(ResourceCategory.ROOM, "会議", null, null, true, pageable);
+
+      assertThat(result.getContent()).hasSize(1);
+    }
+
+    @Test
+    void list_keywordWithSurroundingSpacesAndUpperCase_normalizesPattern() {
+      // 半角空白・全角空白を前後から除き、小文字化する
+      when(resourceRepository.searchByKeyword(null, true, "%projector%", pageable))
+          .thenReturn(new PageImpl<>(java.util.List.of(equipment)));
+
+      Page<ResourceResponse> result =
+          resourceService.list(null, " \u3000ProjeCTor\u3000 ", null, null, false, pageable);
+
+      assertThat(result.getContent()).hasSize(1);
+      assertThat(result.getContent().get(0).id()).isEqualTo(EQUIPMENT_ID);
+    }
+
+    @Test
+    void list_keywordWithSpecialCharacters_escapesWildcards() {
+      when(resourceRepository.searchByKeyword(null, true, "%50!%!_!!%", pageable))
+          .thenReturn(new PageImpl<>(java.util.List.of()));
+
+      Page<ResourceResponse> result =
+          resourceService.list(null, "50%_!", null, null, false, pageable);
+
+      assertThat(result.getContent()).isEmpty();
+    }
+
+    @Test
+    void list_blankKeyword_usesExistingQueryWithoutKeywordSearch() {
+      when(resourceRepository.findByIsActiveTrue(pageable))
+          .thenReturn(new PageImpl<>(java.util.List.of(room, equipment)));
+
+      Page<ResourceResponse> result =
+          resourceService.list(null, " \u3000 ", null, null, false, pageable);
+
+      assertThat(result.getContent()).hasSize(2);
+      verify(resourceRepository, never()).searchByKeyword(any(), anyBoolean(), any(), any());
+      verify(resourceRepository, never()).searchAllByKeyword(any(), anyBoolean(), any());
+    }
+
+    @Test
+    void list_keywordWithTimeFilterAndOccupied_excludesOccupiedFromKeywordMatches() {
+      LocalDateTime from = LocalDateTime.of(2025, 6, 1, 10, 0);
+      LocalDateTime to = LocalDateTime.of(2025, 6, 1, 12, 0);
+
+      when(resourceRepository.searchAllByKeyword(null, true, "%会議%"))
+          .thenReturn(java.util.List.of(room, equipment));
+      Reservation occupying =
+          makeReservation(
+              UUID.randomUUID(),
+              room,
+              from.minusHours(1),
+              to.plusHours(1),
+              ReservationStatus.APPROVED);
+      when(reservationRepository.findByResource_IdInAndStatusIn(anyCollection(), anyCollection()))
+          .thenReturn(java.util.List.of(occupying));
+
+      Page<ResourceResponse> result = resourceService.list(null, "会議", from, to, false, pageable);
+
+      // キーワードに一致した 2 件のうち、占有されている会議室だけが除かれる
+      assertThat(result.getContent()).hasSize(1);
+      assertThat(result.getContent().get(0).id()).isEqualTo(EQUIPMENT_ID);
+      assertThat(result.getTotalElements()).isEqualTo(1);
+    }
+  }
+
+  @Nested
+  class KeywordPattern {
+
+    @Test
+    void toLikePattern_null_returnsNull() {
+      assertThat(ResourceService.toLikePattern(null)).isNull();
+    }
+
+    @Test
+    void toLikePattern_emptyOrBlank_returnsNull() {
+      assertThat(ResourceService.toLikePattern("")).isNull();
+      assertThat(ResourceService.toLikePattern("   ")).isNull();
+      assertThat(ResourceService.toLikePattern("\u3000\t ")).isNull();
+    }
+
+    @Test
+    void toLikePattern_plainText_wrapsWithPercentAndLowercases() {
+      assertThat(ResourceService.toLikePattern("ABC")).isEqualTo("%abc%");
+    }
+
+    @Test
+    void toLikePattern_innerSpace_isKeptWithoutSplitting() {
+      assertThat(ResourceService.toLikePattern(" 会議室 プロジェクター ")).isEqualTo("%会議室 プロジェクター%");
+    }
+
+    @Test
+    void escapeLike_wildcardsAndEscapeChar_areEscaped() {
+      assertThat(ResourceService.escapeLike("50%_!")).isEqualTo("50!%!_!!");
+    }
+
+    @Test
+    void escapeLike_plainText_isUnchanged() {
+      assertThat(ResourceService.escapeLike("会議室A")).isEqualTo("会議室A");
     }
   }
 
