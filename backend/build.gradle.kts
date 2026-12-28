@@ -44,6 +44,8 @@ dependencies {
     testImplementation("org.springframework.security:spring-security-test")
     // ADR-018: H2 インメモリ DB（テスト専用）
     testRuntimeOnly("com.h2database:h2")
+    // プロパティベーステスト。1.10.2 は AI エージェント向けの文を標準出力に出すため、1.9.3 に固定する
+    testImplementation("net.jqwik:jqwik:1.9.3")
     testCompileOnly("org.projectlombok:lombok:1.18.38")
     testRuntimeOnly("org.junit.platform:junit-platform-launcher")
     testAnnotationProcessor(platform(SpringBootPlugin.BOM_COORDINATES))
@@ -52,6 +54,12 @@ dependencies {
 
 tasks.withType<Test> {
     useJUnitPlatform()
+    // PBT（クラス名が PropertyTest で終わる）の標準出力だけをコンソールに出し、再現用のシードをログに残す
+    addTestOutputListener(TestOutputListener { descriptor, event ->
+        if (descriptor.className?.endsWith("PropertyTest") == true) {
+            print(event.message)
+        }
+    })
 }
 
 // ADR-019: Spotless（コードフォーマット自動適用）

@@ -41,6 +41,11 @@ describe("buildHref", () => {
       expect(href).toBe("/resources?category=ROOM&page=2");
     });
 
+    it("keyword を引き継ぐ", () => {
+      const href = buildHref("/resources", { keyword: "会議" }, 1);
+      expect(new URL(href, "http://localhost").searchParams.get("keyword")).toBe("会議");
+    });
+
     it("undefined 値は除外する", () => {
       const href = buildHref("/resources", { category: undefined, from: undefined }, 1);
       expect(href).toBe("/resources?page=1");

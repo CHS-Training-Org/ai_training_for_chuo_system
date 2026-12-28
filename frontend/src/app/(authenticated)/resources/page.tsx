@@ -12,13 +12,14 @@ interface SearchParams {
   category?: string;
   from?: string;
   to?: string;
+  keyword?: string;
   page?: string;
 }
 
 /**
  * リソース一覧画面（screen-spec.md §リソース /resources 準拠）。
  *
- * カテゴリフィルタ・空き確認フォーム（from/to）・リソースカードリストを表示する。
+ * キーワード検索・カテゴリフィルタ・空き確認フォーム（from/to）・リソースカードリストを表示する。
  * ADMIN は is_active=false のリソースもグレーアウト表示する（BE 側でロール判定）。
  */
 export default async function ResourcesPage({
@@ -34,10 +35,21 @@ export default async function ResourcesPage({
     category: params.category,
     from: params.from,
     to: params.to,
+    keyword: params.keyword,
     page: params.page ? Number(params.page) : 0,
   });
 
   const hasTimeFilter = Boolean(params.from && params.to);
+  const keyword = params.keyword?.trim();
+
+  let emptyMessage = "リソースがありません。";
+  if (keyword && hasTimeFilter) {
+    emptyMessage = `「${keyword}」に一致し、指定した時間帯に空きのあるリソースがありません。`;
+  } else if (keyword) {
+    emptyMessage = `「${keyword}」に一致するリソースがありません。`;
+  } else if (hasTimeFilter) {
+    emptyMessage = "指定した時間帯に空きのあるリソースがありません。";
+  }
 
   return (
     <div className="space-y-6">
@@ -54,10 +66,13 @@ export default async function ResourcesPage({
       </div>
 
       {/* フィルタフォーム */}
+      {/* 入力欄は非制御のため、URL の条件が変わったら作り直して初期値を反映する（リセット・戻る操作） */}
       <ResourceFilterForm
+        key={JSON.stringify([params.category, params.from, params.to, params.keyword])}
         defaultCategory={params.category}
         defaultFrom={params.from}
         defaultTo={params.to}
+        defaultKeyword={params.keyword}
       />
 
       {hasTimeFilter && (
@@ -70,11 +85,7 @@ export default async function ResourcesPage({
       {/* リソースカードリスト */}
       <Suspense fallback={<p className="text-muted-foreground">読み込み中...</p>}>
         {resources.content.length === 0 ? (
-          <p className="text-muted-foreground">
-            {hasTimeFilter
-              ? "指定した時間帯に空きのあるリソースがありません。"
-              : "リソースがありません。"}
-          </p>
+          <p className="text-muted-foreground">{emptyMessage}</p>
         ) : (
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {resources.content.map((resource) => (

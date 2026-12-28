@@ -1,5 +1,6 @@
 package com.example.bookflow.presentation;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -7,17 +8,26 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import ch.qos.logback.classic.Level;
+import ch.qos.logback.classic.Logger;
+import ch.qos.logback.classic.spi.ILoggingEvent;
+import ch.qos.logback.core.read.ListAppender;
 import com.example.bookflow.support.BaseControllerTest;
 import com.example.bookflow.support.WithMockAdmin;
 import com.example.bookflow.support.WithMockMember;
 import java.time.LocalDateTime;
+import java.util.HashSet;
+import java.util.Set;
 import java.util.UUID;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 
 /**
  * {@link ResourceController} 結合テスト（api-spec.md §リソース 準拠）。
@@ -447,5 +457,228 @@ class ResourceControllerTest extends BaseControllerTest {
         .perform(get("/api/resources").accept(MediaType.APPLICATION_JSON))
         .andExpect(status().isUnauthorized())
         .andExpect(jsonPath("$.code").value("UNAUTHORIZED"));
+  }
+
+  // ---------------------------------------------------------------------------
+  // GET /api/resources?keyword — キーワード検索
+  // ---------------------------------------------------------------------------
+
+  @Nested
+  class KeywordSearch {
+
+    /** このクラスで扱うすべてのリソースの説明に含める文字列。 */
+    private static final String COMMON = "kwcommon";
+
+    private final UUID projector = UUID.fromString("10000000-0000-0000-0000-000000000101");
+    private final UUID percent = UUID.fromString("10000000-0000-0000-0000-000000000102");
+    private final UUID underscore = UUID.fromString("10000000-0000-0000-0000-000000000103");
+    private final UUID backslash = UUID.fromString("10000000-0000-0000-0000-000000000104");
+    private final UUID noDescription = UUID.fromString("10000000-0000-0000-0000-000000000105");
+    private final UUID inactive = UUID.fromString("10000000-0000-0000-0000-000000000106");
+
+    @BeforeEach
+    void insertKeywordData() {
+      insert(projector, "Projector A", "EQUIPMENT", true, COMMON + " 4K対応");
+      insert(percent, "割引100%ルーム", "ROOM", true, COMMON);
+      insert(underscore, "car_01", "VEHICLE", true, COMMON);
+      insert(backslash, "path\\room", "ROOM", true, COMMON);
+      insert(noDescription, "説明なし備品", "EQUIPMENT", true, null);
+      insert(inactive, "旧Projector", "EQUIPMENT", false, COMMON);
+      jdbcTemplate.update(
+          "UPDATE resources SET description = ? WHERE id IN (?, ?)",
+          COMMON,
+          ACTIVE_RESOURCE_ID,
+          INACTIVE_RESOURCE_ID);
+    }
+
+    @AfterEach
+    void deleteKeywordData() {
+      for (UUID id : new UUID[] {projector, percent, underscore, backslash, noDescription}) {
+        jdbcTemplate.update("DELETE FROM resources WHERE id = ?", id);
+      }
+      jdbcTemplate.update("DELETE FROM resources WHERE id = ?", inactive);
+    }
+
+    private void insert(UUID id, String name, String category, boolean active, String description) {
+      jdbcTemplate.update(
+          "INSERT INTO resources"
+              + " (id, name, category, requires_approval, is_active, description, created_at)"
+              + " VALUES (?, ?, ?, ?, ?, ?, ?)",
+          id,
+          name,
+          category,
+          false,
+          active,
+          description,
+          LocalDateTime.of(2025, 4, 1, 9, 0));
+    }
+
+    private Set<UUID> ids(String... params) throws Exception {
+      MockHttpServletRequestBuilder request = get("/api/resources").param("size", "100");
+      for (int i = 0; i < params.length; i += 2) {
+        request.param(params[i], params[i + 1]);
+      }
+      String body =
+          mockMvc
+              .perform(request)
+              .andExpect(status().isOk())
+              .andReturn()
+              .getResponse()
+              .getContentAsString(java.nio.charset.StandardCharsets.UTF_8);
+      Set<UUID> result = new HashSet<>();
+      objectMapper
+          .readTree(body)
+          .get("content")
+          .forEach(node -> result.add(UUID.fromString(node.get("id").asText())));
+      return result;
+    }
+
+    @Test
+    @WithMockMember
+    void list_keyword_matchesNameAndDescriptionIgnoringCase() throws Exception {
+      assertThat(ids("keyword", "PROJECTOR")).containsExactly(projector);
+      assertThat(ids("keyword", "4k")).containsExactly(projector);
+      assertThat(ids("keyword", "　projector ")).containsExactly(projector);
+    }
+
+    @Test
+    @WithMockMember
+    void list_keyword_matchesNameWhenDescriptionIsNull() throws Exception {
+      assertThat(ids("keyword", "説明なし")).containsExactly(noDescription);
+    }
+
+    @Test
+    @WithMockMember
+    void list_keyword_treatsLikeWildcardsAsLiterals() throws Exception {
+      assertThat(ids("keyword", "%")).containsExactly(percent);
+      assertThat(ids("keyword", "_")).containsExactly(underscore);
+      assertThat(ids("keyword", "\\")).containsExactly(backslash);
+      assertThat(ids("keyword", "c%1")).isEmpty();
+    }
+
+    @Test
+    @WithMockMember
+    void list_keywordByMember_neverReturnsInactiveResource() throws Exception {
+      assertThat(ids("keyword", "旧Projector")).isEmpty();
+    }
+
+    @Test
+    @WithMockAdmin
+    void list_keywordByAdmin_includesInactiveResource() throws Exception {
+      assertThat(ids("keyword", "projector")).containsExactlyInAnyOrder(projector, inactive);
+    }
+
+    @Test
+    @WithMockMember
+    void list_keywordWithCategoryAndTimeRange_combinesWithAnd() throws Exception {
+      assertThat(ids("keyword", COMMON, "category", "ROOM"))
+          .containsExactlyInAnyOrder(ACTIVE_RESOURCE_ID, percent, backslash);
+      assertThat(
+              ids(
+                  "keyword", COMMON,
+                  "category", "ROOM",
+                  "from", "2025-06-02T09:00:00",
+                  "to", "2025-06-02T11:00:00"))
+          .containsExactlyInAnyOrder(percent, backslash);
+    }
+
+    @Test
+    @WithMockMember
+    void list_keywordAsMember_isConsistentWithListWithoutKeyword() throws Exception {
+      assertConsistentWithoutKeyword();
+    }
+
+    @Test
+    @WithMockAdmin
+    void list_keywordAsAdmin_isConsistentWithListWithoutKeyword() throws Exception {
+      assertConsistentWithoutKeyword();
+    }
+
+    /** 投入した全件（説明が null の 1 件を除く）に一致するキーワードは、キーワードなしと同じ集合になる。 */
+    private void assertConsistentWithoutKeyword() throws Exception {
+      String[][] conditions = {
+        {},
+        {"category", "ROOM"},
+        {"from", "2025-06-02T09:00:00", "to", "2025-06-02T11:00:00"},
+        {"category", "ROOM", "from", "2025-06-02T09:00:00", "to", "2025-06-02T11:00:00"}
+      };
+      for (String[] condition : conditions) {
+        Set<UUID> expected = ids(condition);
+        // 他のテストが登録して残したリソースは比較の対象外にする
+        expected.retainAll(
+            Set.of(
+                ACTIVE_RESOURCE_ID,
+                INACTIVE_RESOURCE_ID,
+                projector,
+                percent,
+                underscore,
+                backslash,
+                inactive));
+        String[] withKeyword = java.util.Arrays.copyOf(condition, condition.length + 2);
+        withKeyword[condition.length] = "keyword";
+        withKeyword[condition.length + 1] = COMMON;
+
+        assertThat(expected).isNotEmpty();
+        assertThat(ids(withKeyword)).isEqualTo(expected);
+      }
+    }
+
+    @Test
+    @WithMockMember
+    void list_blankKeyword_behavesAsNotSpecified() throws Exception {
+      assertThat(ids("keyword", " 　 ")).isEqualTo(ids());
+    }
+
+    @Test
+    @WithMockMember
+    void list_keyword_reportsFilteredTotals() throws Exception {
+      mockMvc
+          .perform(get("/api/resources").param("keyword", COMMON).param("size", "2"))
+          .andExpect(status().isOk())
+          .andExpect(jsonPath("$.content.length()").value(2))
+          .andExpect(jsonPath("$.totalElements").value(5))
+          .andExpect(jsonPath("$.totalPages").value(3));
+    }
+
+    @Test
+    @WithMockMember
+    void list_keywordOver100Characters_returns400ValidationError() throws Exception {
+      mockMvc
+          .perform(get("/api/resources").param("keyword", "a".repeat(101)))
+          .andExpect(status().isBadRequest())
+          .andExpect(jsonPath("$.code").value("VALIDATION_ERROR"))
+          .andExpect(jsonPath("$.message").value("キーワードは 100 文字以内で入力してください。"));
+    }
+
+    @Test
+    @WithMockMember
+    void list_keywordWithNulCharacter_returns400ValidationError() throws Exception {
+      mockMvc
+          .perform(get("/api/resources").param("keyword", "a\0b"))
+          .andExpect(status().isBadRequest())
+          .andExpect(jsonPath("$.code").value("VALIDATION_ERROR"));
+    }
+
+    @Test
+    @WithMockMember
+    void list_keyword_isBoundAsSqlParameter() throws Exception {
+      Logger sqlLogger = (Logger) LoggerFactory.getLogger("org.hibernate.SQL");
+      Level originalLevel = sqlLogger.getLevel();
+      ListAppender<ILoggingEvent> appender = new ListAppender<>();
+      appender.start();
+      sqlLogger.addAppender(appender);
+      sqlLogger.setLevel(Level.DEBUG);
+      try {
+        ids("keyword", "sqlmarker", "category", "ROOM");
+      } finally {
+        sqlLogger.setLevel(originalLevel);
+        sqlLogger.detachAppender(appender);
+      }
+
+      assertThat(appender.list)
+          .extracting(ILoggingEvent::getFormattedMessage)
+          .anySatisfy(sql -> assertThat(sql).contains("like ?"))
+          .noneSatisfy(sql -> assertThat(sql).contains("sqlmarker"));
+    }
   }
 }

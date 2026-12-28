@@ -17,9 +17,11 @@ timestamp: 2026-08-29
 
 ## Project Information
 
-- **Project Type**: [Greenfield/Brownfield]
-- **Start Date**: [ISO 8601 timestamp]
-- **Current Stage**: [INCEPTION - Workspace Detection]
+- **Project Type**: Brownfield
+- **Start Date**: 2026-12-25T20:09:42+09:00
+- **Current Stage**: 全ステージ完了
+- **Target Branch**: feature/CHS-SHIMMURA-MITSURU/23-resource-list-filter-aidlc
+- **Target Enhancement Sheet**: docs-next/docs/spec/enhancements/beginner/resource-list-filter.md
 - **Workspace Root**: /workspace
 
 ## Code Location Rules
@@ -32,38 +34,41 @@ timestamp: 2026-08-29
 
 | Extension | Enabled | Decided At |
 |---|---|---|
-| Security Baseline | — | — |
-| Resiliency Baseline | — | — |
-| Property-Based Testing | — | — |
+| Security Baseline | No | Requirements Analysis |
+| Resiliency Baseline | No | Requirements Analysis |
+| Property-Based Testing | Partial（PBT-02・03・07・08・09 を必須、他は助言） | Requirements Analysis |
 
 ## Stage Progress
 
 ### INCEPTION PHASE
 
-- [ ] Workspace Detection
-- [ ] Reverse Engineering（Brownfield の場合）
-- [ ] Requirements Analysis
-- [ ] User Stories（条件付き）
-- [ ] Workflow Planning
-- [ ] Application Design（条件付き）
-- [ ] Units Generation（条件付き）
+- [x] Workspace Detection
+- [x] Reverse Engineering（Brownfield の場合）- 2026-12-25 完了（承認済み）。成果物：`Docs/spec/aidlc-docs/inception/reverse-
+engineering/`
+- [x] Requirements Analysis - 2026-12-25 完了（承認済み）。成果物：`Docs/spec/aidlc-docs/inception/requirements/requirements.md`
+- [ ] User Stories（条件付き）- SKIP
+- [x] Workflow Planning - 2026-12-25 完了（承認済み。修正反映後）。成果物：`Docs/spec/aidlc-docs/inception/plans/execution-plan.md`
+- [ ] Application Design（条件付き）- SKIP
+- [ ] Units Generation（条件付き）- SKIP
 
 ### CONSTRUCTION PHASE
 
-- [ ] Functional Design（条件付き、ユニット別）
-- [ ] NFR Requirements（条件付き、ユニット別）
-- [ ] NFR Design（条件付き、ユニット別）
-- [ ] Infrastructure Design（条件付き、ユニット別）
-- [ ] Code Generation（必須、ユニット別）
-- [ ] Build and Test（必須）
+- [x] Functional Design（条件付き、ユニット別）- 2026-12-25 完了（承認済み）。成果物：`Docs/spec/aidlc-docs/construction/resource-keyword-search/functional-design/`
+- [x] NFR Requirements（条件付き、ユニット別）- 2026-12-25 完了（承認済み）。成果物：`Docs/spec/aidlc-docs/construction/resource-keyword-search/nfr-requirements/`
+- [x] NFR Design（条件付き、ユニット別）- 2026-12-25 完了（承認済み）。成果物：`Docs/spec/aidlc-docs/construction/resource-keyword-search/nfr-design/`
+- [ ] Infrastructure Design（条件付き、ユニット別）- SKIP
+- [x] 仕様書の更新（`/update-spec`、Code Generation の前）- 2026-12-25 完了（承認済み）。更新：`docs-next/docs/spec/api-spec.md`、`docs-next/docs/spec/screen-spec.md`
+- [x] Code Generation（必須、ユニット別）- 2026-12-28 完了（承認済み）。成果物：`Docs/spec/aidlc-docs/construction/resource-keyword-search/code/`
+- [x] Build and Test（必須）- 2026-12-28 完了（承認済み）。成果物：`Docs/spec/aidlc-docs/construction/build-and-test/`
 
 ### OPERATIONS PHASE
 
-- [ ] Operations（プレースホルダー）
+- [x] Operations（プレースホルダー。CI の品質ゲートが相当。成果物なし）
 
 ## Current Status
 
-- **Lifecycle Phase**: [INCEPTION/CONSTRUCTION/OPERATIONS]
-- **Current Stage**: [Stage Name]
-- **Next Stage**: [Next stage to execute]
-- **Status**: [In Progress/Complete/Waiting for Approval]
+- **Lifecycle Phase**: OPERATIONS
+- **Current Stage**: 全ステージ完了
+- **Next Stage**: なし（コミット、PR の作成、CI の確認は `/commit-push` と `/create-pr` で行う）
+- **Status**: Complete
+- **Notes**（2026-12-28）: 変更は未コミット。CI は未実行。残っている点は `Docs/spec/aidlc-docs/construction/build-and-test/build-and-test-summary.md` を参照。
