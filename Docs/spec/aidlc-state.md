@@ -17,10 +17,20 @@ timestamp: 2026-08-29
 
 ## Project Information
 
-- **Project Type**: [Greenfield/Brownfield]
-- **Start Date**: [ISO 8601 timestamp]
-- **Current Stage**: [INCEPTION - Workspace Detection]
+- **Project Type**: Brownfield
+- **Start Date**: 2026-12-18T09:45:44+00:00
+- **Current Stage**: INCEPTION - Workspace Detection
+- **Target Branch**: feature/CHS-TSURUOKA-FUMA/23-resource-list-filter-aidlc
+- **Target Enhancement Sheet**: docs-next/docs/spec/enhancements/beginner/resource-list-filter.md
 - **Workspace Root**: /workspace
+
+## Workspace State
+
+- **Existing Code**: Yes
+- **Programming Languages**: Java 25（backend）、TypeScript（frontend）
+- **Build System**: Gradle Kotlin DSL（backend）、pnpm（frontend）
+- **Project Structure**: モノレポ（frontend / backend / docs-next）
+- **Reverse Engineering Needed**: Yes（`Docs/spec/aidlc-docs/inception/reverse-engineering/` に成果物なし）
 
 ## Code Location Rules
 
@@ -32,30 +42,30 @@ timestamp: 2026-08-29
 
 | Extension | Enabled | Decided At |
 |---|---|---|
-| Security Baseline | — | — |
-| Resiliency Baseline | — | — |
-| Property-Based Testing | — | — |
+| Security Baseline | No | Requirements Analysis |
+| Resiliency Baseline | No | Requirements Analysis |
+| Property-Based Testing | No | Requirements Analysis |
 
 ## Stage Progress
 
 ### INCEPTION PHASE
 
-- [ ] Workspace Detection
-- [ ] Reverse Engineering（Brownfield の場合）
-- [ ] Requirements Analysis
-- [ ] User Stories（条件付き）
-- [ ] Workflow Planning
-- [ ] Application Design（条件付き）
-- [ ] Units Generation（条件付き）
+- [x] Workspace Detection
+- [x] Reverse Engineering（Brownfield の場合）
+- [x] Requirements Analysis
+- [ ] User Stories（条件付き）- SKIP
+- [x] Workflow Planning
+- [ ] Application Design（条件付き）- SKIP
+- [ ] Units Generation（条件付き）- SKIP
 
 ### CONSTRUCTION PHASE
 
-- [ ] Functional Design（条件付き、ユニット別）
-- [ ] NFR Requirements（条件付き、ユニット別）
-- [ ] NFR Design（条件付き、ユニット別）
-- [ ] Infrastructure Design（条件付き、ユニット別）
-- [ ] Code Generation（必須、ユニット別）
-- [ ] Build and Test（必須）
+- [ ] Functional Design（条件付き、ユニット別）- SKIP
+- [ ] NFR Requirements（条件付き、ユニット別）- SKIP
+- [ ] NFR Design（条件付き、ユニット別）- SKIP
+- [ ] Infrastructure Design（条件付き、ユニット別）- SKIP
+- [x] Code Generation（必須、ユニット別）- EXECUTE
+- [x] Build and Test（必須）- EXECUTE
 
 ### OPERATIONS PHASE
 
@@ -63,7 +73,7 @@ timestamp: 2026-08-29
 
 ## Current Status
 
-- **Lifecycle Phase**: [INCEPTION/CONSTRUCTION/OPERATIONS]
-- **Current Stage**: [Stage Name]
-- **Next Stage**: [Next stage to execute]
-- **Status**: [In Progress/Complete/Waiting for Approval]
+- **Lifecycle Phase**: CONSTRUCTION
+- **Current Stage**: Build and Test 完了（承認済み。R-1 はユーザーが実施し問題なし）
+- **Next Stage**: Operations（プレースホルダー。BookFlow では CI が相当）。コミット、push、PR は `/commit-push` と `/create-pr` の運用
+- **Status**: Complete（全ステージ完了。コミット前）
