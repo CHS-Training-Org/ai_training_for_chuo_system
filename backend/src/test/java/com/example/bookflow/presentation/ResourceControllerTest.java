@@ -37,6 +37,9 @@ class ResourceControllerTest extends BaseControllerTest {
       UUID.fromString("10000000-0000-0000-0000-000000000010");
   private static final UUID INACTIVE_RESOURCE_ID =
       UUID.fromString("10000000-0000-0000-0000-000000000011");
+  private static final UUID PROJECTOR_ID = UUID.fromString("10000000-0000-0000-0000-000000000012");
+  private static final UUID INACTIVE_PROJECTOR_ID =
+      UUID.fromString("10000000-0000-0000-0000-000000000013");
   private static final UUID RESERVATION_ID =
       UUID.fromString("10000000-0000-0000-0000-000000000020");
 
@@ -108,11 +111,28 @@ class ResourceControllerTest extends BaseControllerTest {
         LocalDateTime.of(2025, 4, 1, 9, 0));
   }
 
+  private void insertKeywordResource(
+      UUID id, String name, String category, String description, boolean isActive) {
+    jdbcTemplate.update(
+        "INSERT INTO resources"
+            + " (id, name, category, description, requires_approval, is_active, created_at)"
+            + " VALUES (?, ?, ?, ?, ?, ?, ?)",
+        id,
+        name,
+        category,
+        description,
+        false,
+        isActive,
+        LocalDateTime.of(2025, 4, 1, 9, 0));
+  }
+
   @AfterEach
   void deleteSeedData() {
     jdbcTemplate.update("DELETE FROM reservations WHERE id = ?", RESERVATION_ID);
     jdbcTemplate.update("DELETE FROM resources WHERE id = ?", ACTIVE_RESOURCE_ID);
     jdbcTemplate.update("DELETE FROM resources WHERE id = ?", INACTIVE_RESOURCE_ID);
+    jdbcTemplate.update("DELETE FROM resources WHERE id = ?", PROJECTOR_ID);
+    jdbcTemplate.update("DELETE FROM resources WHERE id = ?", INACTIVE_PROJECTOR_ID);
     jdbcTemplate.update("DELETE FROM users WHERE id = ?", USER_ID);
     jdbcTemplate.update("DELETE FROM users WHERE id = ?", ADMIN_USER_ID);
     jdbcTemplate.update("DELETE FROM departments WHERE id = ?", DEPT_ID);
@@ -195,6 +215,110 @@ class ResourceControllerTest extends BaseControllerTest {
                 .accept(MediaType.APPLICATION_JSON))
         .andExpect(status().isBadRequest())
         .andExpect(jsonPath("$.code").value("VALIDATION_ERROR"));
+  }
+
+  // ---------------------------------------------------------------------------
+  // GET /api/resources?keyword= — キーワード検索
+  // ---------------------------------------------------------------------------
+
+  @Test
+  @WithMockMember
+  void list_keywordMatchingName_returnsOnlyMatchedResource() throws Exception {
+    insertKeywordResource(PROJECTOR_ID, "Projector", "EQUIPMENT", null, true);
+
+    mockMvc
+        .perform(get("/api/resources").param("keyword", "会議"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.totalElements").value(1))
+        .andExpect(jsonPath("$.content[0].id").value(ACTIVE_RESOURCE_ID.toString()));
+  }
+
+  @Test
+  @WithMockMember
+  void list_keywordMatchingDescriptionInDifferentCase_returnsResource() throws Exception {
+    insertKeywordResource(PROJECTOR_ID, "備品B", "EQUIPMENT", "HDMI Projector", true);
+
+    mockMvc
+        .perform(get("/api/resources").param("keyword", "  pROJECTOR "))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.totalElements").value(1))
+        .andExpect(jsonPath("$.content[0].id").value(PROJECTOR_ID.toString()));
+  }
+
+  @Test
+  @WithMockMember
+  void list_keywordWithWildcardCharacter_matchesLiterally() throws Exception {
+    mockMvc
+        .perform(get("/api/resources").param("keyword", "%"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.totalElements").value(0));
+    mockMvc
+        .perform(get("/api/resources").param("keyword", "_"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.totalElements").value(0));
+  }
+
+  @Test
+  @WithMockMember
+  void list_keywordContainingWildcardCharacters_matchesResourceWithThoseCharacters()
+      throws Exception {
+    insertKeywordResource(PROJECTOR_ID, "100%_\\A", "EQUIPMENT", null, true);
+
+    mockMvc
+        .perform(get("/api/resources").param("keyword", "0%_\\a"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.totalElements").value(1))
+        .andExpect(jsonPath("$.content[0].id").value(PROJECTOR_ID.toString()));
+  }
+
+  @Test
+  @WithMockMember
+  void list_blankKeyword_returnsSameAsUnspecified() throws Exception {
+    mockMvc
+        .perform(get("/api/resources").param("keyword", "  "))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.totalElements").value(1));
+  }
+
+  @Test
+  @WithMockMember
+  void list_keywordByMember_excludesInactiveResource() throws Exception {
+    insertKeywordResource(INACTIVE_PROJECTOR_ID, "旧機材", "EQUIPMENT", "Projector", false);
+
+    mockMvc
+        .perform(get("/api/resources").param("keyword", "projector"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.totalElements").value(0));
+  }
+
+  @Test
+  @WithMockAdmin
+  void list_keywordByAdmin_includesInactiveResource() throws Exception {
+    insertKeywordResource(INACTIVE_PROJECTOR_ID, "旧機材", "EQUIPMENT", "Projector", false);
+
+    mockMvc
+        .perform(get("/api/resources").param("keyword", "projector"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.totalElements").value(1));
+  }
+
+  @Test
+  @WithMockMember
+  void list_keywordWithCategoryAndTimeRange_appliesAllConditions() throws Exception {
+    insertKeywordResource(PROJECTOR_ID, "第2会議室", "ROOM", null, true);
+    insertKeywordResource(INACTIVE_PROJECTOR_ID, "会議用マイク", "EQUIPMENT", null, true);
+
+    // 第1会議室は予約と重複、会議用マイクはカテゴリ不一致
+    mockMvc
+        .perform(
+            get("/api/resources")
+                .param("keyword", "会議")
+                .param("category", "ROOM")
+                .param("from", "2025-06-02T09:00:00")
+                .param("to", "2025-06-02T11:00:00"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.totalElements").value(1))
+        .andExpect(jsonPath("$.content[0].id").value(PROJECTOR_ID.toString()));
   }
 
   // ---------------------------------------------------------------------------
