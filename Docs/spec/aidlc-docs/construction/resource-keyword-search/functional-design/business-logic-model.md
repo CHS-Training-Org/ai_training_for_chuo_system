@@ -25,7 +25,7 @@ flowchart TD
 
 ### 1. キーワードの正規化
 入力は、リクエストの `keyword`（`null` 可）。
-1. `null` なら、キーワードなし。
+1. `null` なら、キーワードなし。NUL 文字を含めば `ValidationException`（BR-13）。
 2. 前後の空白を除く（全角スペースを含む）。
 3. 空になれば、キーワードなし。
 4. 100 文字を超えれば、`ValidationException`（`400`、`VALIDATION_ERROR`）。

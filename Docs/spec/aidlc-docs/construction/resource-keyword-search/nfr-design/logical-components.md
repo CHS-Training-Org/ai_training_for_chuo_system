@@ -17,7 +17,7 @@
 
 | 対象 | 変更 | 関連するパターン |
 |------|------|-----------------|
-| `backend/build.gradle.kts` | `testImplementation("net.jqwik:jqwik:1.10.2")` を追加する。PBT のクラスの標準出力だけをコンソールに出す設定（`addTestOutputListener`）を追加する | DP-06 |
+| `backend/build.gradle.kts` | `testImplementation("net.jqwik:jqwik:1.9.3")` を追加する。PBT のクラスの標準出力だけをコンソールに出す設定（`addTestOutputListener`）を追加する | DP-06 |
 | `backend/.gitignore` | `.jqwik-database` を追加する | DP-06 |
 | `jqwik.properties` | 作らない（既定で足りる） | DP-06 |
 | `.github/workflows/ci-backend.yml` | 変更なし（`./gradlew test` に PBT が含まれ、シードはログに出る） | DP-06 |
@@ -39,6 +39,6 @@
 | ルール | 状態 |
 |--------|------|
 | PBT-08（縮小とシード、必須） | 対応。縮小は無効にしない。ランダムのシードを毎回 CI のログに出す設計。動作は作業用プロジェクトで確認済み。実際のビルドでの確認は Code Generation |
-| PBT-09（フレームワーク、必須） | 対応（前のステージで jqwik 1.10.2 を採用。依存の追加は Code Generation） |
+| PBT-09（フレームワーク、必須） | 対応（前のステージで jqwik 1.9.3 を採用。依存の追加は Code Generation） |
 | PBT-07（ジェネレーター、必須） | 設計を記載。実装は Code Generation |
 | PBT-02、PBT-03（必須） | テストの部品として計画。実装は Code Generation |

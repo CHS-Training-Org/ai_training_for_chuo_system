@@ -15,12 +15,12 @@
 | NFR-04 | セキュリティ | `%`・`_`・`\` はエスケープし、ユーザーが `LIKE` のパターンを組み立てられないようにする。 | `PBT-03` の不変条件、具体例のテスト |
 | NFR-05 | セキュリティ | 認可は変えない。ロールによる有効フラグの条件は、`keyword` があっても必ず適用する。 | 結合テスト（MEMBER が無効リソースを `keyword` で取得できないこと） |
 | NFR-06 | セキュリティ | 入力した `keyword` を、エラー応答に含めない（400 のメッセージは固定文）。画面では React のテキストとして描画し、HTML として解釈させない。ログへの出力は追加しない。 | コードレビュー、結合テスト |
-| NFR-07 | 信頼性 | 新しく増える失敗は 400（長さの超過）のみ。エスケープの不備や `ESCAPE` 句の非対応で、500 を発生させない。 | H2 の PostgreSQL モードでの結合テスト（`%`、`_`、`\` を含む検索）。PostgreSQL での確認は、`ci-backend.yml` を一部しか読んでおらず、PostgreSQL を使う CI があるかは未確認のため、範囲外とする |
+| NFR-07 | 信頼性 | 新しく増える失敗は 400（長さの超過と NUL 文字）のみ。エスケープの不備や `ESCAPE` 句の非対応で、500 を発生させない。 | H2 の PostgreSQL モードでの結合テスト（`%`、`_`、`\` を含む検索）。PostgreSQL での確認は、`ci-backend.yml` を一部しか読んでおらず、PostgreSQL を使う CI があるかは未確認のため、範囲外とする |
 | NFR-08 | 互換性 | API は後方互換とする（任意パラメータの追加のみ）。`ResourceService.list` の 5 引数の版を残す。`admin/resources` と `reservations/new` の呼び出しは影響を受けない。 | 既存のテストが無修正で pass する |
 | NFR-09 | 保守性 | 4 レイヤーを守る（`domain` から `application` を参照しない）。Spotless（google-java-format 1.28.0）と Checkstyle 13.4.2 を通す。公開メソッドに Javadoc を付ける。 | `./gradlew spotlessCheck checkstyleMain` |
 | NFR-10 | 保守性 | カテゴリと有効フラグの条件が、既存の派生クエリと `Specification` の両方に現れる。同じ結果になることを、テストで担保する（`business-logic-model.md` の経路間の整合）。 | 結合テスト |
 | NFR-11 | ユーザビリティ | 入力欄に `<Label htmlFor>` でラベルを関連付ける。Enter キーで送信できる。`maxLength` で入力を止める。0 件のとき、理由が分かるメッセージを出す。 | コンポーネントの確認、E2E は追加しない |
-| NFR-12 | テスト（PBT） | バックエンドの PBT フレームワークは jqwik 1.10.2 とする（`PBT-09`）。縮小（shrinking）は有効のまま使い、失敗時にシード値を出力する（`PBT-08`）。PBT は `./gradlew test` に含まれ、CI（`CI Backend`）で自動的に実行される。 | `tech-stack-decisions.md` の検証、Build and Test |
+| NFR-12 | テスト（PBT） | バックエンドの PBT フレームワークは jqwik 1.9.3 とする（`PBT-09`）。縮小（shrinking）は有効のまま使い、失敗時にシード値を出力する（`PBT-08`）。PBT は `./gradlew test` に含まれ、CI（`CI Backend`）で自動的に実行される。 | `tech-stack-decisions.md` の検証、Build and Test |
 | NFR-13 | テスト（PBT） | PBT は、具体例のテストの代わりにしない。重要な経路は、具体値のテストでも固定する（`PBT-10` の趣旨）。テストクラスの名前で、PBT と具体例を区別する。 | コードレビュー |
 | NFR-14 | ドキュメント | 実装より先に、`api-spec.md` と `screen-spec.md` を更新する（Spec-first）。`docs-next/CLAUDE.md` の文章規範に従う。 | `/update-spec`、`bash scripts/build-docs.sh`（docs コンテナで実行できるかは未確認） |
 

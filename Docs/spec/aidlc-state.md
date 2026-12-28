@@ -19,7 +19,7 @@ timestamp: 2026-08-29
 
 - **Project Type**: Brownfield
 - **Start Date**: 2026-12-25T20:09:42+09:00
-- **Current Stage**: CONSTRUCTION - 仕様書の更新
+- **Current Stage**: 全ステージ完了
 - **Target Branch**: feature/CHS-SHIMMURA-MITSURU/23-resource-list-filter-aidlc
 - **Target Enhancement Sheet**: docs-next/docs/spec/enhancements/beginner/resource-list-filter.md
 - **Workspace Root**: /workspace
@@ -58,21 +58,17 @@ engineering/`
 - [x] NFR Design（条件付き、ユニット別）- 2026-12-25 完了（承認済み）。成果物：`Docs/spec/aidlc-docs/construction/resource-keyword-search/nfr-design/`
 - [ ] Infrastructure Design（条件付き、ユニット別）- SKIP
 - [x] 仕様書の更新（`/update-spec`、Code Generation の前）- 2026-12-25 完了（承認済み）。更新：`docs-next/docs/spec/api-spec.md`、`docs-next/docs/spec/screen-spec.md`
-- [ ] Code Generation（必須、ユニット別）- EXECUTE
-- [ ] Build and Test（必須）- EXECUTE
+- [x] Code Generation（必須、ユニット別）- 2026-12-28 完了（承認済み）。成果物：`Docs/spec/aidlc-docs/construction/resource-keyword-search/code/`
+- [x] Build and Test（必須）- 2026-12-28 完了（承認済み）。成果物：`Docs/spec/aidlc-docs/construction/build-and-test/`
 
 ### OPERATIONS PHASE
 
-- [ ] Operations（プレースホルダー）
+- [x] Operations（プレースホルダー。CI の品質ゲートが相当。成果物なし）
 
 ## Current Status
 
-- **Lifecycle Phase**: CONSTRUCTION
-- **Current Stage**: 仕様書の更新 完了（承認済み）。中断中
-- **Next Stage**: Code Generation（計画の作成と承認から）
-- **Status**: Paused（中断。再開は `/aidlc` を起動し、「前回の続きから」を選ぶ）
-- **Resume Notes**（2026-12-25 中断時点）:
-  - 次にやること: Code Generation の Part 1（実装計画の作成と承認）。実装はまだ始めていない。
-  - 計画の前に確認すること: Spring Data JPA 4.0 の `Specification` の API、`@Property(seed = ...)` による再現の書き方、テスト用ユーティリティ（ジェネレーター）の置き場所（既存のテストのパッケージ構成の確認）。
-  - 読み込む成果物: `Docs/spec/aidlc-docs/` の `inception/`（RE、要件、実行計画）と `construction/resource-keyword-search/`（Functional Design、NFR Requirements、NFR Design）、更新済みの `api-spec.md` と `screen-spec.md`。
-  - 未確認のまま残っているもの: ドキュメントサイトのビルド（docs コンテナが `npm ci` の失敗で再起動を繰り返していた）、jqwik と既存の `@SpringBootTest` の共存（実際のビルドでの確認）。
+- **Lifecycle Phase**: OPERATIONS
+- **Current Stage**: 全ステージ完了
+- **Next Stage**: なし（コミット、PR の作成、CI の確認は `/commit-push` と `/create-pr` で行う）
+- **Status**: Complete
+- **Notes**（2026-12-28）: 変更は未コミット。CI は未実行。残っている点は `Docs/spec/aidlc-docs/construction/build-and-test/build-and-test-summary.md` を参照。
