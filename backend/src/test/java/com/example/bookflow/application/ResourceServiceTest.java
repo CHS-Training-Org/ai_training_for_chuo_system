@@ -2,9 +2,12 @@ package com.example.bookflow.application;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyCollection;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.lenient;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoMoreInteractions;
 import static org.mockito.Mockito.when;
 
 import com.example.bookflow.application.exception.ResourceNotFoundException;
@@ -32,6 +35,7 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.domain.Specification;
 
 /**
  * {@link ResourceService} 単体テスト（ADR-018 準拠・Mockito）。
@@ -367,6 +371,61 @@ class ResourceServiceTest {
                   resourceService.availability(
                       nonExistentId, LocalDateTime.now(), LocalDateTime.now().plusHours(1)))
           .isInstanceOf(ResourceNotFoundException.class);
+    }
+  }
+
+  // ---------------------------------------------------------------------------
+  // list — キーワードによる経路の選択
+  // ---------------------------------------------------------------------------
+
+  @Nested
+  class ListWithKeyword {
+
+    private final Pageable pageable = PageRequest.of(0, 20);
+    private final Resource room =
+        makeResource(UUID.randomUUID(), "会議室", ResourceCategory.ROOM, true);
+
+    @Test
+    void list_withKeyword_usesSpecification() {
+      when(resourceRepository.findAll(any(Specification.class), eq(pageable)))
+          .thenReturn(new PageImpl<>(List.of(room), pageable, 1));
+
+      Page<ResourceResponse> result = resourceService.list(null, null, null, "会議", false, pageable);
+
+      assertThat(result.getContent())
+          .extracting(ResourceResponse::id)
+          .containsExactly(room.getId());
+      verifyNoMoreInteractions(resourceRepository);
+    }
+
+    @Test
+    void list_withBlankKeyword_usesDerivedQuery() {
+      when(resourceRepository.findByIsActiveTrue(pageable))
+          .thenReturn(new PageImpl<>(List.of(room), pageable, 1));
+
+      resourceService.list(null, null, null, " \u3000 ", false, pageable);
+
+      verify(resourceRepository).findByIsActiveTrue(pageable);
+      verifyNoMoreInteractions(resourceRepository);
+    }
+
+    @Test
+    void list_withKeywordAndTimeRange_excludesOccupiedFromSpecificationResult() {
+      LocalDateTime from = LocalDateTime.of(2025, 6, 1, 10, 0);
+      LocalDateTime to = from.plusHours(2);
+      Resource free = makeResource(UUID.randomUUID(), "会議室B", ResourceCategory.ROOM, true);
+      when(resourceRepository.findAll(any(Specification.class))).thenReturn(List.of(room, free));
+      when(reservationRepository.findByResource_IdInAndStatusIn(anyCollection(), anyCollection()))
+          .thenReturn(
+              List.of(
+                  makeReservation(UUID.randomUUID(), room, from, to, ReservationStatus.APPROVED)));
+
+      Page<ResourceResponse> result = resourceService.list(null, from, to, "会議", false, pageable);
+
+      assertThat(result.getContent())
+          .extracting(ResourceResponse::id)
+          .containsExactly(free.getId());
+      assertThat(result.getTotalElements()).isEqualTo(1);
     }
   }
 }
