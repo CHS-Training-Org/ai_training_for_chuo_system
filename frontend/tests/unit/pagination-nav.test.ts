@@ -70,4 +70,25 @@ describe("buildHref", () => {
       );
     });
   });
+
+  describe("keyword を持つリソース一覧", () => {
+    it("keyword を引き継いで page だけ差し替える", () => {
+      const href = buildHref("/resources", { keyword: "会議室", page: "1" }, 2);
+      expect(href).toBe(`/resources?keyword=${encodeURIComponent("会議室")}&page=2`);
+    });
+
+    it("keyword・category・from・to をすべて引き継ぐ", () => {
+      const href = buildHref(
+        "/resources",
+        { category: "ROOM", keyword: "会議室", from: "2026-06-10T09:00", to: "2026-06-10T12:00" },
+        1,
+      );
+      const params = new URL(href, "http://localhost").searchParams;
+      expect(params.get("keyword")).toBe("会議室");
+      expect(params.get("category")).toBe("ROOM");
+      expect(params.get("from")).toBe("2026-06-10T09:00");
+      expect(params.get("to")).toBe("2026-06-10T12:00");
+      expect(params.get("page")).toBe("1");
+    });
+  });
 });

@@ -14,6 +14,7 @@ import com.example.bookflow.presentation.dto.UpdateResourceRequest;
 import java.time.LocalDateTime;
 import java.util.Collection;
 import java.util.List;
+import java.util.Locale;
 import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
@@ -62,7 +63,11 @@ public class ResourceService {
    * <p>ADMIN は {@code is_active = false} のリソースも含む。 {@code from} / {@code to} を指定した場合は、当該時間帯に {@code
    * PENDING} / {@code APPROVED} の予約が存在するリソースを除外する（Java 側で重複判定）。
    *
+   * <p>{@code keyword} を指定した場合は、名称または説明文に部分一致するリソースのみを返す（大文字・小文字は区別しない）。
+   * null・空白のみの場合は未指定として扱い、従来の経路をそのまま通る。
+   *
    * @param category カテゴリフィルタ（null の場合は全カテゴリ）
+   * @param keyword キーワード（null・空白のみの場合はフィルタしない）
    * @param from 空き確認の開始日時（null の場合はフィルタしない）
    * @param to 空き確認の終了日時（null の場合はフィルタしない）
    * @param isAdmin ADMIN ロールであれば inactive を含む
@@ -72,19 +77,30 @@ public class ResourceService {
   @Transactional(readOnly = true)
   public Page<ResourceResponse> list(
       ResourceCategory category,
+      String keyword,
       LocalDateTime from,
       LocalDateTime to,
       boolean isAdmin,
       Pageable pageable) {
+    String pattern = toLikePattern(keyword);
     if (from != null && to != null) {
-      return listWithAvailabilityFilter(category, from, to, isAdmin, pageable);
+      return listWithAvailabilityFilter(category, pattern, from, to, isAdmin, pageable);
     }
-    return listPaginated(category, isAdmin, pageable);
+    return listPaginated(category, pattern, isAdmin, pageable);
   }
 
-  /** from/to 指定なし：通常ページネーション。 */
+  /**
+   * from/to 指定なし：通常ページネーション。
+   *
+   * <p>{@code pattern} が非 null（キーワード指定あり）のときだけキーワード検索の JPQL を使う。
+   */
   private Page<ResourceResponse> listPaginated(
-      ResourceCategory category, boolean isAdmin, Pageable pageable) {
+      ResourceCategory category, String pattern, boolean isAdmin, Pageable pageable) {
+    if (pattern != null) {
+      return resourceRepository
+          .searchByKeyword(category, !isAdmin, pattern, pageable)
+          .map(ResourceResponse::from);
+    }
     Page<Resource> page;
     if (isAdmin) {
       page =
@@ -107,12 +123,13 @@ public class ResourceService {
    */
   private Page<ResourceResponse> listWithAvailabilityFilter(
       ResourceCategory category,
+      String pattern,
       LocalDateTime from,
       LocalDateTime to,
       boolean isAdmin,
       Pageable pageable) {
-    // 1. 候補リソースを全取得（ページネーション前）
-    List<Resource> candidates = fetchAllCandidates(category, isAdmin);
+    // 1. 候補リソースを全取得（ページネーション前。キーワード指定ありなら部分一致で絞った候補）
+    List<Resource> candidates = fetchAllCandidates(category, pattern, isAdmin);
 
     // 2. 候補のうち占有済み予約があるリソース ID を特定（1 クエリ）
     List<UUID> candidateIds = candidates.stream().map(Resource::getId).toList();
@@ -138,7 +155,11 @@ public class ResourceService {
     return new PageImpl<>(content, pageable, total);
   }
 
-  private List<Resource> fetchAllCandidates(ResourceCategory category, boolean isAdmin) {
+  private List<Resource> fetchAllCandidates(
+      ResourceCategory category, String pattern, boolean isAdmin) {
+    if (pattern != null) {
+      return resourceRepository.searchAllByKeyword(category, !isAdmin, pattern);
+    }
     if (isAdmin) {
       return category != null
           ? resourceRepository.findByCategory(category)
@@ -248,6 +269,39 @@ public class ResourceService {
   // ---------------------------------------------------------------------------
   // 内部ユーティリティ
   // ---------------------------------------------------------------------------
+
+  /**
+   * キーワードを LIKE パターンに変換する。
+   *
+   * <p>前後の空白（全角空白を含む）を除き、小文字化して {@link #escapeLike} でエスケープし、前後に {@code %} を付ける。 null・空白のみの場合は null
+   * を返す（キーワード未指定として扱う）。入力は空白で分割せず、全体を 1 つの文字列として照合する。
+   *
+   * @param keyword 入力されたキーワード（null 可）
+   * @return LIKE パターン。未指定扱いなら null
+   */
+  static String toLikePattern(String keyword) {
+    if (keyword == null) {
+      return null;
+    }
+    String normalized = keyword.strip();
+    if (normalized.isEmpty()) {
+      return null;
+    }
+    return "%" + escapeLike(normalized.toLowerCase(Locale.ROOT)) + "%";
+  }
+
+  /**
+   * LIKE のワイルドカードを文字どおりに照合させるためのエスケープ。
+   *
+   * <p>エスケープ文字 {@code !} 自身を先に処理し、続けて {@code %} と {@code _} の前に {@code !} を付ける。 {@link
+   * com.example.bookflow.domain.ResourceRepository} の JPQL の {@code ESCAPE '!'} と対になる。
+   *
+   * @param value エスケープ前の文字列
+   * @return エスケープ後の文字列
+   */
+  static String escapeLike(String value) {
+    return value.replace("!", "!!").replace("%", "!%").replace("_", "!_");
+  }
 
   private Resource findOrThrow(UUID id) {
     return resourceRepository
