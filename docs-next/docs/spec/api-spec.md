@@ -10,7 +10,7 @@ audience: 学習者・運営者
 references:
   - ./requirements.md
   - ./er-diagram.md
-last_updated: '2026-12-25T21:30:00+09:00'
+last_updated: '2026-12-28T10:00:00+09:00'
 ---
 
 # REST API 仕様書
@@ -285,6 +285,7 @@ Authorization: Bearer <JWT>
 |------|--------|------|
 | 400 | `VALIDATION_ERROR` | `from` と `to` の片方のみを指定した |
 | 400 | `VALIDATION_ERROR` | `keyword` が、前後の空白を除いて 100 文字を超えた（メッセージは固定文で、入力値を含まない） |
+| 400 | `VALIDATION_ERROR` | `keyword` に NUL 文字（`%00`）が含まれる（メッセージは固定文で、入力値を含まない） |
 
 #### レスポンス（200 OK）
 
